@@ -1,0 +1,66 @@
+# Phase 3: n8n Review Workflow (Workflow 2, orchestration and agents)
+
+**Status:** Planned. The open decisions in §6 are asked at the start of the phase.
+**Planned window:** 8–11 Dec 2026
+**Sources:** `SPEC.md` §3, §5 · `keputusan_awal_architecture.md` §4 and Change Log (2026-11-27 n8n-first entry, 2026-12-02 entries)
+
+## 1. Goal
+
+A review batch started through `POST /reviews` runs end to end in n8n: web research (L2), document analysis with a Gemini Notebook link (L3), the synthesis agent using the Python MCP tools, validation with retries, one digest email with the decision form, and the decisions stored through FastAPI.
+
+## 2. In Scope
+
+**Built by the author in n8n (node guides from me, JSON reviewed afterwards)**
+
+| Workflow | Does |
+|---|---|
+| WF-C Review | Webhook (secret check) → `GET /reviews/{batch_id}` → status → per item: C1/C2 as selected → C3 → after all items: digest from `GET /reviews/{batch_id}` → Gmail send-and-wait form → `POST /reviews/{batch_id}/decisions` |
+| C1 Web research | AI Agent (OpenAI) + Tavily Search tool, company-specific prompt → `POST /reviews/items/{review_id}/web-research`; 422 → feed errors back, max 3 attempts |
+| C2 Document analysis | Resolve `report_location` → Drive download → Gemini with the L3 prompt → `POST /reviews/items/{review_id}/document-analysis` → Gemini Notebook (create notebook, upload PDF, add insights) → notebook URL |
+| C3 Synthesis | AI Agent (OpenAI) + MCP Client Tool (`http://api:8000/mcp`) → `POST /reviews/items/{review_id}/assessment`; 422 → retry max 3 → `failure` |
+
+**Prepared by me**
+- Prompt texts in `n8n/prompts/` (Bahasa Indonesia output): `web_research.md`, `document_analysis.md`, `synthesis.md`, including the L2 price–news correlation, the relevance check, the L3 questions (a)/(b)/(c), the figure / auditor's opinion / going-concern checks and the "not found" rule.
+- Node-by-node guides per workflow, credential checklist (OpenAI, Tavily, Gemini API, Gemini Notebook OAuth, Google Drive, Gmail).
+- Verification of `llm_usage` capture from the n8n AI Agent and of LangSmith tracing; Python adjustments if needed.
+- Review of the exported JSON in `n8n/workflows/`.
+
+## 3. Out of Scope
+
+The dashboard (Phase 4); evaluation runs (Phase 5).
+
+## 4. Approved Items Used in This Phase
+
+- Agent runs in n8n; MCP only inside the agent; validation in Python; max 3 attempts.
+- Gemini API reads the PDF; the Gemini Notebook API (official, OAuth, personal account, Public Preview) only creates the notebook; notebook failure does not fail the review.
+- Gold numbers always passed as context; output language Bahasa Indonesia.
+- One digest email per batch; decision form pre-filled with the AI recommendation plus "approve all as recommended".
+
+## 5. Inputs Needed from the Author
+
+`TAVILY_API_KEY` and `GEMINI_API_KEY`; a Google Cloud project with the Gemini Notebook API enabled and an OAuth credential in n8n (notebook scope, personal account that has opened notebook.google.com once); report PDFs in Google Drive for the case studies; time to build the workflows.
+
+## 6. Open Decisions
+
+| ID | Question | Recommendation |
+|---|---|---|
+| D3.1 | Gemini model for L3 | A Flash-class model for cost and speed; switch to a Pro-class model if page citations fail the spot check on the case studies |
+| D3.2 | OpenAI model for C1 and C3 | `gpt-4.1-mini` (current default) |
+| D3.3 | Item execution | Sequentially, one ticker at a time; a failed item does not stop the batch |
+| D3.4 | Decision form mechanism | Gmail "Send and Wait for Response" with a custom form (one dropdown per ticker); fall back to an n8n Form Trigger page linked from the email if dynamic fields prove unreliable |
+| D3.5 | Newest PDF in a Drive folder | The PDF with the latest `modifiedTime` |
+| D3.6 | Tavily search settings | News topic, last 60 days, up to 10 results per query; the agent may run up to 4 searches |
+| D3.7 | How Gemini Notebook sources are added | PDF via the REST upload, insights as one Markdown text source; notebook title `<ticker> review <date>` |
+| D3.8 | Review timeout | 60 minutes per batch; on timeout WF-D marks the batch `failed` |
+
+## 7. Acceptance Criteria
+
+1. All WF-C workflows import cleanly from `n8n/workflows/`.
+2. A batch with the three case studies (AKRA L1, GOTO L1+L2, WIKA L1+L2+L3) produces valid stored outputs, a digest email and stored decisions.
+3. A forced validation error is retried and then succeeds or ends as a reported failure.
+4. The L3 report contains the figure check, auditor's opinion and going-concern answers with page numbers or "not found", and a notebook link (or a recorded notebook failure).
+5. `llm_usage` capture and LangSmith tracing are verified or their limitation is documented.
+
+## 8. Phase Report
+
+`docs/implementation-log.md` (English) and `notes/learning-log.md` (Bahasa Indonesia: learning hints, weaknesses), including review notes on the author's workflows.

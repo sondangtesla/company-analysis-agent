@@ -1,0 +1,79 @@
+# n8n and the FastAPI backend for the counterparty risk monitoring capstone.
+# Start:  docker compose up -d
+# n8n UI: http://localhost:5678
+# API:    http://localhost:8000/docs  (from inside n8n: http://api:8000)
+# Migrations: docker compose run --rm api python -m migrate
+# Tests:      docker compose run --rm api pytest
+
+services:
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: n8n_capstone
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    environment:
+      - GENERIC_TIMEZONE=Asia/Jakarta
+      - TZ=Asia/Jakarta
+      # Public URL n8n uses to build webhook URLs (e.g. your Cloudflare tunnel URL).
+      # Tally.so must be able to reach this URL to deliver form submissions.
+      - WEBHOOK_URL=${WEBHOOK_URL:-http://localhost:5678/}
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      # Allow community nodes (e.g. n8n-nodes-mcp) to be used as AI Agent tools.
+      - N8N_COMMUNITY_PACKAGES_ALLOW_TOOL_USAGE=true
+      - N8N_COMMUNITY_PACKAGES_ENABLED=true
+      # Reinstall community nodes (stored in the volume) automatically if the image is updated.
+      - N8N_REINSTALL_MISSING_PACKAGES=true
+      # API keys for MCP servers launched by the MCP Client node (read via {{ $env.* }}).
+      - TAVILY_API_KEY=${TAVILY_API_KEY:-}
+      - NOTION_API_KEY=${NOTION_API_KEY:-}
+      # Store binary data (uploaded PDFs) on disk instead of in memory.
+      - N8N_DEFAULT_BINARY_DATA_MODE=filesystem
+      - N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true
+      - N8N_RUNNERS_ENABLED=true
+      # Backend base URL, usable in n8n expressions as {{ $env.FASTAPI_BASE_URL }}.
+      - FASTAPI_BASE_URL=${FASTAPI_BASE_URL:-http://api:8000}
+      - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
+    volumes:
+      - n8n_capstone_data:/home/node/.n8n
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - api
+
+  api:
+    build: ./backend
+    container_name: api_capstone
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file: .env
+    environment:
+      - WATCHFILES_FORCE_POLLING=true
+      - TZ=Asia/Jakarta
+    volumes:
+      - ./backend:/app
+    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+
+  # ---------------------------------------------------------------------------
+  # OPTIONAL: run a stdio-only MCP server as an HTTP/SSE endpoint for n8n.
+  # Uncomment, replace the --stdio command with the MCP server you want, then
+  # point n8n's "MCP Client Tool" node at http://mcp-gateway:8001/sse
+  # ---------------------------------------------------------------------------
+  # mcp-gateway:
+  #   image: node:22-alpine
+  #   container_name: mcp_gateway
+  #   restart: unless-stopped
+  #   command: >
+  #     npx -y supergateway
+  #     --stdio "npx -y tavily-mcp@latest"
+  #     --port 8001
+  #   environment:
+  #     - TAVILY_API_KEY=${TAVILY_API_KEY:-}
+  #   ports:
+  #     - "8001:8001"
+
+volumes:
+  n8n_capstone_data:
+    name: n8n_capstone_data

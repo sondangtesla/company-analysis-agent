@@ -1,0 +1,297 @@
+# Counterparty Risk Monitoring & Due Diligence Agent: Project Specification
+
+> Architecture status: **LOCKED** (see `keputusan_awal_architecture.md`). This file is the build specification.
+
+## 1. Purpose
+
+The company keeps a **watchlist** of counterparties listed on the **Indonesia Stock Exchange (IDX)**: existing partners plus new candidates under evaluation. The system:
+
+1. Keeps quantitative financial and market data for every watchlist ticker **always ready** through a daily Python data pipeline (lightweight medallion on Postgres).
+2. Computes a **transparent quantitative score** and detects material changes with **deterministic rules**, then **suggests** analysis modules per ticker.
+3. Lets an **analyst** choose which tickers to review and which **analysis modules** to run (L1 Quantitative, L2 Web research, L3 Document analysis; any combination), then runs AI reviews in n8n that use deterministic Python data through MCP tools.
+4. Sends **one digest email per batch** to a **decision maker**, records the decisions in Postgres, and shows them on the analyst dashboard.
+
+The agent's output supports a decision; it never replaces it.
+
+Principles:
+- **Numbers and triggers are computed in Python; the LLM only reasons, explains and recommends.**
+- **n8n first:** native n8n nodes for fixed steps; MCP only inside the AI agent; Python for what n8n cannot do or does poorly.
+
+## 2. Roles
+
+| Role | Responsibility |
+|---|---|
+| Analyst | Monitors the dashboard, selects tickers + analysis modules, starts reviews (human-in-the-loop #1) |
+| Decision maker | Receives the digest email and records decisions in the decision form (human-in-the-loop #2) |
+
+## 3. Architecture
+
+| Component | Responsibility |
+|---|---|
+| Neon Postgres + pgvector | Single data store; schemas `ops`, `bronze`, `silver`, `gold`, `rag`, `review`; pgvector stores review insights |
+| FastAPI + Python (Docker) | Data pipeline, calculations, quantitative score, change detection, news storage + event study, MCP server, validation of every AI output, insight embeddings, REST API |
+| n8n (Docker) | Daily schedule, Google Sheets intake, review orchestration: web-research agent (OpenAI + Tavily), document analysis (Gemini), Gemini Notebook creation, synthesis agent (OpenAI + MCP), digest email, decision form, error alerts |
+| Gemini API / Gemini Notebook API | L3 PDF analysis / notebook link for manual follow-up |
+| Next.js | Analyst dashboard |
+| Google Sheets | Only intake channel (one or many tickers) |
+| Google Drive | Official report PDFs, referenced by `report_location` |
+| Gmail | One digest email per batch to `DIGEST_RECIPIENT` |
+
+Market coverage (capstone version): IDX non-bank issuers, `.JK` tickers, benchmark IHSG (`^JKSE`), amounts in IDR. Market settings are configuration (`MARKET_*`); a US-market version is planned after the bootcamp.
+
+```text
+WORKFLOW 1: DATA PIPELINE (automatic)
+  Google Sheets ──► n8n ──► POST /watchlist ──► ops.watchlist  (status written back to the sheet)
+  n8n daily (after the IDX close) / on demand ──► POST /pipeline/run
+      yfinance ──► bronze ──► silver ──► gold (ratios, market signals, quant scores, change events,
+                                               suggested modules)
+
+WORKFLOW 2: RISK REVIEW (analyst-triggered)
+  Next.js dashboard: select tickers + modules ──► POST /reviews ──► FastAPI calls the n8n webhook
+  n8n: GET /reviews/{batch_id}
+       per item:
+         L2: AI Agent (OpenAI + Tavily) ──► POST /reviews/items/{review_id}/web-research (event study)
+         L3: Drive PDF ──► Gemini ──► Gemini Notebook ──► POST /reviews/items/{review_id}/document-analysis
+         synthesis: AI Agent (OpenAI) ◄──MCP──► Python tools
+                    ──► POST /reviews/items/{review_id}/assessment (Pydantic; 422 → retry, max 3)
+       batch done ──► digest (HTML from FastAPI) ──► Gmail send-and-wait form
+       ──► POST /reviews/{batch_id}/decisions ──► decisions shown on the dashboard
+```
+
+## 4. Workflow 1: Data Pipeline
+
+### 4.1 Intake (Google Sheets)
+- User columns: `ticker`, `company_name`, `relationship_status` (`candidate` | `active_partner`), `evaluation_purpose` (`Strategic Partnership` | `Minority Investment` | `Joint Venture`), `deal_value` (IDR), `report_location` (Drive file or folder link; newest PDF in a folder is used; optional), `analysis_modules` (optional override, comma-separated, e.g. `L1,L3`).
+- Columns written back by n8n: `intake_status` (`added` | `updated` | `invalid_ticker` | `error`), `intake_message`, `processed_at`.
+- n8n sends all unprocessed rows in one `POST /watchlist` call and writes the per-row result back.
+- The seed partners are loaded from the same sheet. `ops.watchlist` is the source of truth.
+
+### 4.2 Triggers
+- n8n Schedule Trigger calls `POST /pipeline/run` **once a day at 18:00 WIB, Monday–Friday** (after the IDX close), plus on-demand runs (after intake, before a demo).
+- The run is asynchronous: it returns a `run_id`; status via `GET /pipeline/runs/{run_id}`.
+- Only **completed trading sessions** (IDX calendar) are stored; a bar for a session that has not closed is ignored.
+- A run with nothing new finishes in seconds without calling yfinance.
+
+### 4.3 Catch-up after downtime
+- Idempotent, watermark-based runs: whichever run happens next closes the whole gap (n8n does not replay missed schedules).
+- Prices: fetch from `max(trade_date) + 1` per ticker up to the last completed session; new tickers backfill **two years** (so 252-session windows exist on the first run); all tickers and the benchmark index (`^JKSE`) in one batched `yf.download` call; the benchmark is stored like any ticker's prices.
+- Statements: re-fetched when the last successful fetch is older than **24 h** or `force_refresh=true`. yfinance returns ~4–5 annual and ~5–6 quarterly periods; quarters older than that window are logged as an unrecoverable gap.
+- Change detection compares with the **last evaluated state**, so a long gap produces one consolidated event.
+
+### 4.4 Medallion layers
+- **Bronze** (append-only): raw statement/info payloads and raw price payloads in separate tables with **separate payload hashes**.
+- **Silver**: all line items and all periods in long format (NaN dropped, original label + snake_case key), company profiles, daily price history, data-quality issues (`missing_required_item`, `partial_period`, `capex_sign`, `unrecoverable_gap`).
+- **Gold**: financial ratios, daily market signals, daily quantitative scores, change events. Every row carries `calc_version`; gold can be recomputed from silver without calling the API.
+
+### 4.5 Financial metrics and flags (gold)
+| Metric | Formula | Flag |
+|---|---|---|
+| Current Ratio | Current Assets / Current Liabilities | `< 1.0` → `LOW_LIQUIDITY` (MEDIUM) |
+| Debt-to-Equity | Total Debt / Stockholders' Equity | `> 2.0` → `HIGH_LEVERAGE` (HIGH); equity ≤ 0 → `NEGATIVE_EQUITY` (HIGH) |
+| Operating Margin | Operating Income / Total Revenue | `< 0` → `OPERATING_LOSS` (HIGH); `< 5%` → `THIN_OPERATING_MARGIN` (MEDIUM) |
+| Free Cash Flow | Operating Cash Flow − \|CapEx\| | `< 0` → `NEGATIVE_FCF` (HIGH) |
+| ROE | Net Income / Stockholders' Equity | — (score only) |
+| Revenue growth | Revenue / previous-year revenue − 1 | — (score only) |
+| Consecutive losses | Net income < 0 in the two latest years | `LOSS_TWO_YEARS` (HIGH) |
+| Earnings quality | Net income > 0 and operating cash flow < 0 | `PROFIT_WITHOUT_CASH` (MEDIUM) |
+
+Ratios are computed only for periods where all required items exist. Operating cash flow is mapped from the direct-method label when `Operating Cash Flow` is absent (or derived as FCF − CapEx). Issuers reporting in a currency other than IDR are out of scope for the capstone version.
+
+### 4.6 Market signals (gold, daily)
+| Signal | Definition | Flag |
+|---|---|---|
+| 1-month return | Close / close 21 trading days earlier − 1 | `≤ -20%` → `PRICE_SHOCK` (HIGH) |
+| 90-day max drawdown | Largest peak-to-trough fall in 90 days | `≤ -40%` → `DEEP_DRAWDOWN` (MEDIUM) |
+| 30-day volatility | Annualised std. dev. of daily returns | `> 2.5 ×` its one-year median → `VOLATILITY_SPIKE` (MEDIUM) |
+| 3/12-month return | Close / close 63 or 252 trading days earlier − 1 | — (score only) |
+| Relative returns | 1/3/12-month return minus the IHSG return over the same window | — (score only) |
+
+The thresholds of the first three signals were set from measured IDX distributions (Finding F1.5 in `implementation/fase1.md`).
+
+### 4.7 Quantitative score (gold, daily)
+- Five aspects, each 0–100: **price performance** (1/3/12-month returns, absolute and relative to IHSG), **risk** (volatility, max drawdown), **profitability** (revenue growth, operating margin, ROE, consecutive losses), **leverage & liquidity** (DER, current ratio), **cash flow** (operating cash flow, FCF, earnings quality).
+- Metric score: linear interpolation between a "good" anchor (100) and a "bad" anchor (0). Aspect score = mean of its metrics. Total = weighted mean by purpose profile: **partner** (Strategic Partnership, Joint Venture) or **investment** (Minority Investment).
+- Missing metrics are excluded and the weights renormalised; `data_coverage` is stored, and a score below 60% coverage is marked unreliable.
+- Bands: ≥ 70 `healthy`, 50–69 `needs_attention`, < 50 `weak`. Flags stay separate hard red flags.
+- Operating cash flow and FCF are scored as ratios to revenue; anchors and weights in `implementation/fase1.md` §8.1.
+- Anchors and weights live in configuration with `calc_version` and are documented in the README. Known weakness: not sector-adjusted.
+
+### 4.8 Change events and suggested modules
+- Events: financial risk signal worsens; new HIGH financial flag; new HIGH market flag; a new fiscal period becomes complete.
+- Suggested modules: quarterly review without change → `L1`; open change event → `L1,L2`; new candidate or HIGH-severity event → `L1,L2,L3`. Precedence: sheet override → new candidate → HIGH event → other open event → `weak_fundamentals` (no open event, weak band, not reviewed in 30 days; suggests `L1`, L2/L3 optional) → quarterly. The sheet `analysis_modules` value is the override.
+- Suggestions are shown on the dashboard as default checkboxes only; they never start a review.
+
+## 5. Workflow 2: Risk Review
+
+### 5.1 Batches
+- The analyst selects tickers and modules on the dashboard; one `POST /reviews` call creates one batch.
+- `trigger_reason` per item: `new_candidate` | `change_detected` | `quarterly` | `analyst_manual`.
+- `terminated` tickers cannot be reviewed.
+
+### 5.2 Analysis modules (checkboxes, any combination, at least one)
+| Module | What runs | Output |
+|---|---|---|
+| L1 Quantitative | The synthesis agent writes the quantitative analysis from gold data and the quantitative score | `quant_analysis` |
+| L2 Web research | n8n AI Agent with the Tavily Search tool and a company-specific prompt | `web_research`: insights (finding, why it matters for the relationship, source URL, date), main themes, one-line overall tone, price–news correlation; each article checked for relevance (similar company names) |
+| L3 Document analysis | Gemini API reads the report PDF from Drive | `document_analysis`: (a) disclosed risks, (b) narrative vs numbers, (c) new insights; plus report figures vs yfinance (revenue, net income, total assets), auditor's opinion, going-concern doubts; each with page citations, absent information answered as "not found" |
+
+Gold numbers are always passed as context, even when L1 is not selected.
+
+### 5.3 Web research and event study (L2)
+- The agent returns the articles it used; n8n sends them with the insights to `POST /reviews/items/{review_id}/web-research`.
+- Python validates the output, stores the articles (`rag.news_articles`, one row per unique URL; `rag.news_article_tickers`, many-to-many ticker mapping), computes the **event study** (stock return from t−1 to t+1 and from t−1 to t+5 around each publication date, stored in `rag.news_event_returns`) and returns the returns, so the price–news correlation can be written.
+- Price–news correlation covers: negative news followed by a drop; a drop with no explaining news; major news with no price reaction.
+
+### 5.4 Document analysis (L3)
+- n8n resolves `report_location` (file, or newest PDF in a folder), downloads the PDF from Drive, sends it to Gemini with the L3 prompt, and posts the result to `POST /reviews/items/{review_id}/document-analysis`.
+- n8n then creates a Gemini Notebook (official Gemini Notebook API, OAuth) with the PDF and the insights as sources and sends its `notebook_url`. If notebook creation fails, the review continues without the link.
+- If `report_location` is empty, the review records the missing report as a diligence gap.
+- Page citations from Gemini are not machine-verified (known weakness, checked in the evaluation).
+
+### 5.5 Synthesis and prompt requirements
+- After the selected modules finish, a synthesis agent (n8n AI Agent, OpenAI) combines the module outputs into one verdict, using the MCP tools in §5.8.
+- Prompt texts (web research, document analysis, synthesis) are version-controlled in `n8n/prompts/` and pasted into the n8n nodes.
+- All prompts: quote Python numbers exactly; never invent figures, pages, sources or dates; calibrate by `evaluation_purpose`, `deal_value` and review type.
+- **L3** answers (a) does the report already disclose the risks seen in news or prices; (b) does management's narrative contradict the numbers; (c) **what new insights does the report reveal that neither the quantitative nor the news analysis showed?**
+- Citations: `(Report p.<page>, <section>)` and `(News: <source>, <YYYY-MM-DD>)`.
+- Reports are written in the configured output language (`OUTPUT_LANGUAGE=id`, Bahasa Indonesia); sources may be Indonesian or English.
+
+### 5.6 Output and validation (Pydantic, strict)
+- Every AI output is posted to Python and validated with Pydantic. A 422 response carries the validation errors; n8n feeds them back to the model (max 3 attempts), then calls `POST /reviews/items/{review_id}/failure`.
+- Final assessment (`POST /reviews/items/{review_id}/assessment`): `ticker`, `review_type` (`candidate` | `partner`), `modules`, `trigger_reason`, `risk_level` (`LOW` | `MEDIUM` | `HIGH`), `headline` (one line for the digest), `risk_summary_reason` (< 1000 chars), `key_changes`, `quant_analysis` (L1), `recommendation` (candidate: `PROCEED` | `PROCEED_WITH_CONDITIONS` | `DO_NOT_PROCEED`; partner: `CONTINUE` | `CONTINUE_WITH_CONDITIONS` | `TERMINATE`), `recommended_conditions` (required only for `*_WITH_CONDITIONS`).
+- Python attaches the validated module outputs and injects the gold numbers from the stored snapshot.
+- On storage, every L2/L3 insight is embedded into `rag.insights`.
+- `llm_usage` is sent with each output when n8n exposes token usage (verified in the agent phase).
+
+### 5.7 Digest email and decisions
+- One email per batch to `DIGEST_RECIPIENT`: **Needs decision** (sorted HIGH → LOW), then **No material change (FYI)**; one row per ticker (risk badge, total score + band, recommendation, headline, key changes); a link per ticker to its dashboard report page; a footer noting that the analysis is automated and supports, not replaces, the decision. Text in Bahasa Indonesia.
+- n8n decision form: one dropdown per ticker pre-filled with the AI recommendation, plus "approve all as recommended".
+- `POST /reviews/{batch_id}/decisions` stores the decisions and updates watchlist status (`candidate → active_partner`; `active_partner → terminated`). No notification emails; decisions appear on the dashboard.
+
+### 5.8 MCP tools
+Served by FastAPI at `/mcp` (streamable HTTP), consumed by the synthesis agent through the n8n MCP Client Tool:
+
+| Tool | Returns | Side effect |
+|---|---|---|
+| `get_review_context(review_id)` | Watchlist data, modules, trigger reason, gold snapshot (ratios, trends, market signals, quantitative score, flags, open events) | Stores `gold_snapshot` on the review item |
+| `get_module_results(review_id)` | Validated L2/L3 outputs, including event-study returns | — |
+| `search_past_insights(ticker, query)` | Similar insights from earlier reviews (pgvector), with dates | — |
+
+## 6. Analyst Dashboard (Next.js)
+1. **Watchlist:** status, total score + band, latest signals, open events, suggested modules, last decision; select tickers + modules → Run review.
+2. **Ticker detail:** price chart with the IHSG comparison line, aspect scores, ratio trends, flags, data-quality issues, review history.
+3. **Review batches:** batch status and per-ticker results.
+4. **Report:** module outputs with citations, L3 checks (figures match, auditor's opinion, going concern), event-study results, Gemini Notebook link, recommendation, final decision.
+
+UI text in Bahasa Indonesia (configurable). Guardrails: shadcn/ui, API types generated from the FastAPI OpenAPI schema, no more than these four pages in the MVP.
+
+## 7. Data Model (Neon Postgres)
+```text
+ops.watchlist              ticker PK, company_name, relationship_status, evaluation_purpose, deal_value,
+                           report_location, analysis_modules_override text[], added_via, sheet_row, added_at,
+                           last_reviewed_at, next_quarterly_review_at
+ops.pipeline_runs          run_id PK, trigger, started_at, finished_at, status, tickers_total, tickers_ok,
+                           tickers_failed, summary jsonb
+
+bronze.statement_fetches   fetch_id PK, ticker, run_id, fetched_at, status, error_message, yfinance_version,
+                           payload_hash, info jsonb, statements jsonb
+bronze.price_fetches       fetch_id PK, run_id, fetched_at, tickers text[], start_date, end_date, status,
+                           payload_hash, payload jsonb
+
+silver.financial_line_items  (ticker, statement, frequency, period_end, line_item) PK, line_item_key,
+                             value numeric, source_fetch_id
+silver.company_profiles      ticker PK, long_name, sector, industry, country, currency, market_cap,
+                             employees, exchange, source_fetch_id, updated_at
+silver.price_history         (ticker, trade_date) PK, open, high, low, close, adj_close, volume, source_fetch_id
+silver.data_quality_issues   id PK, ticker, source, source_fetch_id, check_name, severity, detail, created_at
+
+gold.financial_ratios      (ticker, frequency, period_end) PK, current_ratio, debt_to_equity, operating_margin,
+                           free_cash_flow, fcf_margin, roe, revenue_growth, inputs jsonb, flags jsonb,
+                           risk_signal, calc_version, source_fetch_id, computed_at
+gold.market_signals        (ticker, as_of_date) PK, close, return_1m, return_3m, return_1y, max_drawdown_90d,
+                           volatility_30d, volatility_30d_median_1y, benchmark_return_1m, benchmark_return_3m,
+                           benchmark_return_1y, market_cap, flags jsonb, calc_version, computed_at
+gold.quant_scores          (ticker, as_of_date) PK, profile (partner|investment), price_score, risk_score,
+                           profitability_score, leverage_score, cash_flow_score, total_score, band,
+                           data_coverage, reliable, inputs jsonb, calc_version, computed_at
+gold.risk_change_events    id PK, ticker, run_id, detected_at, event_type, previous jsonb, current jsonb,
+                           severity, status (open|in_review|closed), review_id
+gold.v_review_suggestions  view: ticker, suggested_modules text[], reasons
+
+rag.news_articles          article_id PK, url UNIQUE, title, source, published_at, content, provider, fetched_at
+rag.news_article_tickers   (article_id, ticker) PK, relevance, query
+rag.news_event_returns     (article_id, ticker) PK, return_t1, return_t5, computed_at
+rag.insights               insight_id PK, review_id FK, ticker, module (L2|L3), finding, why_it_matters,
+                           source_url null, page_number null, published_at null, embedding vector(1536),
+                           created_at  (HNSW cosine index)
+
+review.batches             batch_id PK, created_at, status, ticker_count, email_sent_at, decided_at
+review.items               review_id PK, batch_id FK, ticker, review_type, modules text[],
+                           suggested_modules text[], trigger_reason, status, report jsonb,
+                           web_research jsonb, document_analysis jsonb, notebook_url, report_file_name,
+                           ai_risk_level, ai_recommendation, final_decision, decision_notes, decided_by,
+                           decided_at, gold_snapshot jsonb, llm_usage jsonb
+review.evidence            id PK, review_id FK, article_id FK (articles used by L2)
+```
+
+## 8. API (FastAPI)
+| Method & path | Purpose |
+|---|---|
+| `GET /health` | Service, DB and OpenAI status |
+| `POST /watchlist` | Upsert 1..N sheet rows; per-row result for write-back |
+| `GET /watchlist` | Watchlist with score, latest signals, open events, suggested modules, last decision |
+| `POST /pipeline/run` | Start Workflow 1 (`tickers`, `force_refresh` optional); returns `run_id` |
+| `GET /pipeline/runs/{run_id}` | Run status and per-ticker results |
+| `GET /companies/{ticker}` | Gold ratios + history, market signals + price history (with benchmark), scores, events, data-quality issues, reviews |
+| `POST /reviews` | `{"items": [{"ticker": "TLKM.JK", "modules": ["L1","L2"]}]}` → `batch_id`; calls the n8n webhook |
+| `GET /reviews` | List batches |
+| `GET /reviews/{batch_id}` | Batch status, items; digest payload + HTML once every item is completed or failed (batch → `awaiting_decision`) |
+| `POST /reviews/{batch_id}/status` | n8n reports `collecting_evidence` / `running` / `failed` |
+| `GET /reviews/items/{review_id}` | Full report for the dashboard report page |
+| `POST /reviews/items/{review_id}/web-research` | L2 output; store articles; event study; 422 on validation errors |
+| `POST /reviews/items/{review_id}/document-analysis` | L3 output + `notebook_url`; 422 on validation errors |
+| `POST /reviews/items/{review_id}/assessment` | Final verdict; 200 stored, 422 validation errors |
+| `POST /reviews/items/{review_id}/failure` | Mark an item failed after retries |
+| `POST /reviews/{batch_id}/decisions` | Record decisions from the n8n form |
+| `/mcp` | MCP server (streamable HTTP) |
+
+## 9. Non-functional Requirements
+- Repository content (code, comments, docs) in English; user-facing output (dashboard, digest, AI reports) in the configured output language.
+- Idempotent pipeline; per-ticker failures never abort a run.
+- Retries with backoff for yfinance and OpenAI embeddings; n8n Retry On Fail for Tavily, Gemini and OpenAI calls.
+- LangSmith tracing for the n8n agents when available; `llm_usage` stored per review item when n8n exposes it.
+- Unit tests for ratios, market signals, quantitative score, event study, change detection, MCP tools and output validation; n8n workflows are exported to `n8n/workflows/` and reviewed.
+- Evaluation includes about 30 manually labelled articles for L2 relevance and insight quality.
+- Market and language configuration: `MARKET_SUFFIX=.JK`, `MARKET_BENCHMARK=^JKSE`, `MARKET_CALENDAR=XIDX`, `MARKET_CURRENCY=IDR`, `OUTPUT_LANGUAGE=id`, `SEED_FILE`.
+- Secrets only in `.env` (`DATABASE_URL`, `OPENAI_API_KEY`, `TAVILY_API_KEY`, `GEMINI_API_KEY`, `DIGEST_RECIPIENT`, ...); the Gemini Notebook OAuth credential lives in n8n.
+
+## 10. Scope
+- **MVP / capstone version (before 2026-12-16):** IDX market, everything in sections 4–9, a seed of 10 partners (TLKM, ASII, ICBP, KLBF, ANTM, UNVR, SMGR, AMRT, JSMR, EXCL) plus 3 case-study candidates added through the sheet during the demo (AKRA, WIKA, GOTO).
+- **After the bootcamp:** US-market version (configuration + seed), quarterly review schedule.
+- **Demo:** local only: `docker compose up` starts n8n (:5678) and the FastAPI `api` service (:8000); Next.js runs with `npm run dev` (:3000); email links use `localhost`.
+
+## 11. Repository Structure
+```text
+company-analysis-agent/
+├── docker-compose.yml
+├── .env.example
+├── README.md
+├── SPEC.md                          # this specification
+├── keputusan_awal_architecture.md   # locked decision record
+├── docs/                            # data model, debug card
+├── n8n/
+│   ├── workflows/                   # exported workflow JSON (built by the author)
+│   └── prompts/                     # web research, document analysis and synthesis prompts
+├── backend/
+│   ├── Dockerfile                   # FastAPI image (service `api`)
+│   ├── main.py, config.py, db.py, schemas.py
+│   ├── migrations/                  # SQL schema files
+│   ├── seed/                        # watchlist seed per market
+│   ├── pipeline/                    # fetch, bronze, silver, gold, market signals, scores, change detection
+│   ├── mcp_server.py                # MCP tools for the n8n synthesis agent
+│   ├── news.py                      # article storage, ticker mapping, event study
+│   ├── insights.py                  # insight embeddings and similarity search
+│   ├── reviews.py                   # batches, output validation, digest, decisions
+│   └── tests/
+└── frontend/                        # Next.js analyst dashboard
+```
