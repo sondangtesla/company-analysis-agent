@@ -46,7 +46,7 @@ Node.js installed (version per D4.1); end-to-end test of dashboard â†’ webhook â
 | ID | Question | Recommendation |
 |---|---|---|
 | D4.1 | Node.js version and package manager | Node 22 LTS, `npm` |
-| D4.2 | Watchlist table columns and filters | Columns: ticker, company, status, score + band, risk signal, market flags, open events, suggested modules, last decision, last reviewed. Filters: status, has suggestion. Sort: suggestions with L3 first, then lowest score |
+| D4.2 | Watchlist table columns and filters | Columns: ticker, company, status, score + band, risk signal, market flags, open events, suggested modules, last decision, last reviewed. Filters: status, has suggestion, Altman zone, beta range, relative-drawdown range (D1.25). Sort: suggestions with L3 first, then lowest score |
 | D4.3 | Default checkboxes when the analyst selects a ticker | Pre-select the suggested modules; tickers without a suggestion default to L1 |
 | D4.4 | Status refresh for running batches | Poll every 10 s while a batch is not finished |
 | D4.5 | Charts on the ticker page | One year of daily closes rebased to 100 with the IHSG line and flag markers; aspect scores as a bar chart; annual + quarterly ratio trends |

@@ -40,3 +40,20 @@
 - **Data-quality issue bisa terduplikasi**: setiap kali hash laporan berubah, semua issue periode lama ditulis ulang.
 - **Satu transaksi per ticker cukup panjang**: termasuk panggilan yfinance untuk laporan keuangan. Koneksi Neon terbuka selama panggilan jaringan.
 - **Kuartalan IDX tidak lengkap**: yfinance kadang melewatkan kuartal, misalnya TLKM tanpa 2025-06-30, sehingga muncul `partial_period` dan pertumbuhan YoY kuartalan bisa kosong.
+
+### Tambahan kuant (2026-12-05)
+
+**Petunjuk belajar**
+- **Altman Z''** ada di `gold_ratios.altman_z`. Rumusnya memakai empat rasio terhadap total aset atau total liabilitas. Konstanta +3,25 adalah versi pasar berkembang (Altman 2005). Zona ditentukan di `altman_zone`. Pahami arti tiap komponen:
+  - modal kerja = likuiditas,
+  - laba ditahan = umur dan akumulasi laba,
+  - EBIT = produktivitas aset,
+  - ekuitas/liabilitas = bantalan sebelum bangkrut.
+- **Beta** ada di `gold_market.compute_signals`. Rumusnya `cov(r_saham, r_IHSG) / var(r_IHSG)` dalam jendela bergulir 252 sesi. Beta 1,3 artinya kalau IHSG turun 1%, saham ini rata-rata turun 1,3%.
+- **Sinyal relatif**: volatilitas relatif berupa rasio (normalnya > 1 karena indeks terdiversifikasi), sedangkan drawdown relatif berupa selisih (negatif = lebih dalam dari pasar).
+- **`calc_version`**: begitu versi di `config.py` naik, runner menghitung ulang gold dari silver. Inilah gunanya lapisan medallion: tidak perlu memanggil API lagi.
+
+**Kelemahan**
+- Altman awalnya dikalibrasi untuk perusahaan non-keuangan di pasar lain. Zonanya belum pernah diuji ke kasus gagal bayar di IDX.
+- Beta dihitung dengan regresi biasa tanpa penyesuaian (misalnya Blume) dan sensitif terhadap hari tanpa transaksi. Saham yang disuspensi (WIKA) mendapat beta 0.
+- Flag baru otomatis membuka event untuk ticker lama. Setiap perubahan aturan berdampak ke antrean review analis.

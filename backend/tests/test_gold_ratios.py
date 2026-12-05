@@ -118,3 +118,37 @@ def test_compute_all_growth_losses_and_issues():
     assert latest["loss_years"] == 2
     assert "LOSS_TWO_YEARS" in codes(latest)
     assert any(i["check_name"] == "capex_sign" for i in issues)
+
+
+def altman_values(**kw):
+    base = {"total_assets": 1000, "total_liabilities": 500, "working_capital": 100, "retained_earnings": 200,
+            "ebit": 100, "stockholders_equity": 500}
+    base.update(kw)
+    return base
+
+
+def test_altman_formula():
+    z = gr.altman_z(altman_values())
+    expected = 3.25 + 6.56 * 0.1 + 3.26 * 0.2 + 6.72 * 0.1 + 1.05 * 1.0
+    assert z == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("z, zone", [(5.86, "safe"), (5.85, "grey"), (4.15, "grey"), (4.14, "distress"),
+                                     (-3, "distress"), (None, None)])
+def test_altman_zone_edges(z, zone):
+    assert gr.altman_zone(z) == zone
+
+
+@pytest.mark.parametrize("override", [{"total_assets": None}, {"total_assets": 0}, {"total_liabilities": 0},
+                                      {"retained_earnings": None}])
+def test_altman_missing_or_invalid_inputs(override):
+    assert gr.altman_z(altman_values(**override)) is None
+
+
+def test_distress_zone_flag_and_fallbacks():
+    v = values(**{"bs__total_assets": 1000, "bs__total_liabilities_net_minority_interest": 900,
+                  "bs__retained_earnings": -400})
+    assert v["working_capital"] == 100 and v["ebit"] == 150       # derived from CA-CL and operating income
+    r = gr.compute_period(v, None, 0, "annual")
+    assert r["altman_zone"] == "distress"
+    assert "DISTRESS_ZONE" in codes(r)

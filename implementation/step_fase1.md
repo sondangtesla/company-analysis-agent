@@ -111,3 +111,10 @@ Each step lists its files, what it does, how it is verified, and which decisions
 - `docs/implementation-log.md`: Done, Deviations from plan (English).
 - `notes/learning-log.md`: learning hints and weaknesses (Bahasa Indonesia).
 - Stop and wait for the author before starting Phase 2.
+
+## 1.22 Quantitative additions (D1.20–D1.23, added 2026-12-05)
+- `migrations/004_quant_metrics.sql`: `gold.financial_ratios` + `altman_z`, `altman_zone`; `gold.market_signals` + `beta_1y`, `benchmark_volatility_30d`, `benchmark_max_drawdown_90d`, `relative_volatility`, `relative_drawdown_90d`.
+- `gold_ratios.py`: Altman Z'' per period and the `DISTRESS_ZONE` flag (`fin-v2`). `gold_market.py`: beta and relative signals (`mkt-v2`).
+- `runner.py`: rows with an older `calc_version` are recomputed from silver (no yfinance call).
+- **Verify:** unit tests for the formula, zone edges, beta of a synthetic series, relative signals; real-data run shows `DISTRESS_ZONE` for GOTO, WIKA, EXCL.
+- **Depends on:** D1.20–D1.23.

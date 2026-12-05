@@ -24,6 +24,11 @@ ALIASES: dict[str, tuple[str, list[str]]] = {
     "current_debt": ("balance_sheet", ["current_debt_and_capital_lease_obligation", "current_debt"]),
     "stockholders_equity": ("balance_sheet", ["stockholders_equity", "common_stock_equity", "total_stockholder_equity"]),
     "shares_outstanding": ("balance_sheet", ["ordinary_shares_number", "share_issued"]),
+    "total_assets": ("balance_sheet", ["total_assets"]),
+    "total_liabilities": ("balance_sheet", ["total_liabilities_net_minority_interest", "total_liabilities"]),
+    "retained_earnings": ("balance_sheet", ["retained_earnings"]),
+    "working_capital": ("balance_sheet", ["working_capital"]),
+    "ebit": ("income_statement", ["ebit"]),
     "total_revenue": ("income_statement", ["total_revenue", "operating_revenue"]),
     "operating_income": ("income_statement", ["operating_income", "total_operating_income_as_reported"]),
     "net_income": ("income_statement", ["net_income", "net_income_common_stockholders"]),
@@ -36,6 +41,8 @@ ALIASES: dict[str, tuple[str, list[str]]] = {
 
 # Ratio -> required inputs (a ratio is computed only when all of them exist)
 REQUIRED: dict[str, list[str]] = {
+    "altman_z": ["total_assets", "total_liabilities", "retained_earnings", "working_capital", "ebit",
+                 "stockholders_equity"],
     "current_ratio": ["current_assets", "current_liabilities"],
     "debt_to_equity": ["total_debt", "stockholders_equity"],
     "operating_margin": ["operating_income", "total_revenue"],
@@ -72,7 +79,35 @@ def extract_inputs(statements: Statements) -> tuple[dict[str, Optional[float]], 
         # yfinance FCF = OCF + CapEx (CapEx negative), so OCF = FCF - CapEx
         values["operating_cash_flow"] = values["reported_free_cash_flow"] - values["capital_expenditure"]
         methods["operating_cash_flow"] = "fcf_minus_capex"
+    # Working capital: reported, else current assets - current liabilities
+    if values["working_capital"] is None and values["current_assets"] is not None             and values["current_liabilities"] is not None:
+        values["working_capital"] = values["current_assets"] - values["current_liabilities"]
+    # EBIT: reported, else operating income
+    if values["ebit"] is None and values["operating_income"] is not None:
+        values["ebit"] = values["operating_income"]
+        methods["ebit"] = "operating_income"
     return values, methods
+
+
+def altman_z(values: dict[str, Optional[float]]) -> Optional[float]:
+    """Emerging-market Altman Z''-score (D1.20); None when an input is missing or a denominator is not positive."""
+    ta, tl = values.get("total_assets"), values.get("total_liabilities")
+    needed = [values.get(k) for k in ("working_capital", "retained_earnings", "ebit", "stockholders_equity")]
+    if ta is None or tl is None or ta <= 0 or tl <= 0 or any(v is None for v in needed):
+        return None
+    wc, re_, ebit, equity = needed
+    a, b = config.ALTMAN_COEFFICIENTS, config.ALTMAN_CONSTANT
+    return b + a["wc_ta"] * wc / ta + a["re_ta"] * re_ / ta + a["ebit_ta"] * ebit / ta + a["eq_tl"] * equity / tl
+
+
+def altman_zone(z: Optional[float]) -> Optional[str]:
+    if z is None:
+        return None
+    if z > config.ALTMAN_SAFE_ABOVE:
+        return "safe"
+    if z >= config.ALTMAN_DISTRESS_BELOW:
+        return "grey"
+    return "distress"
 
 
 def _previous_year_key(key: PeriodKey, keys: list[PeriodKey]) -> Optional[PeriodKey]:
@@ -120,6 +155,9 @@ def compute_period(values: dict[str, Optional[float]], previous: Optional[dict[s
         if prev_revenue and prev_revenue > 0:
             revenue_growth = revenue / prev_revenue - 1
 
+    z = altman_z(v)
+    zone = altman_zone(z)
+
     earnings_quality = ocf / net_income if ocf is not None and net_income is not None and net_income > 0 else None
 
     flags: list[dict[str, str]] = []
@@ -144,6 +182,9 @@ def compute_period(values: dict[str, Optional[float]], previous: Optional[dict[s
     if net_income is not None and ocf is not None and net_income > 0 and ocf < 0:
         flags.append(flag("PROFIT_WITHOUT_CASH", "MEDIUM",
                           "Net income is positive while operating cash flow is negative."))
+    if zone == "distress":
+        flags.append(flag("DISTRESS_ZONE", "HIGH",
+                          f"Altman Z''-score {z:.2f} is below {config.ALTMAN_DISTRESS_BELOW} (distress zone)."))
 
     return {
         "current_ratio": current_ratio,
@@ -153,6 +194,8 @@ def compute_period(values: dict[str, Optional[float]], previous: Optional[dict[s
         "fcf_margin": fcf_margin,
         "roe": roe,
         "revenue_growth": revenue_growth,
+        "altman_z": z,
+        "altman_zone": zone,
         "ocf_margin": ocf_margin,
         "earnings_quality": earnings_quality,
         "loss_years": loss_years,

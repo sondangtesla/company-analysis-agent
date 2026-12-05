@@ -109,19 +109,20 @@ with latest_score as (
   from gold.quant_scores order by ticker, as_of_date desc
 ),
 latest_ratio as (
-  select distinct on (ticker) ticker, period_end, risk_signal, flags
+  select distinct on (ticker) ticker, period_end, risk_signal, flags, altman_z, altman_zone
   from gold.financial_ratios where frequency = 'annual' order by ticker, period_end desc
 ),
 latest_market as (
-  select distinct on (ticker) ticker, as_of_date, close, flags
+  select distinct on (ticker) ticker, as_of_date, close, flags, beta_1y, relative_volatility, relative_drawdown_90d
   from gold.market_signals order by ticker, as_of_date desc
 ),
 open_events as (
   select ticker, count(*) as open_event_count from gold.risk_change_events where status = 'open' group by ticker
 )
 select w.*, s.as_of_date as score_as_of, s.total_score, s.band, s.reliable as score_reliable, s.data_coverage,
-       r.period_end as financial_period_end, r.risk_signal, r.flags as financial_flags,
-       m.as_of_date as market_as_of, m.close, m.flags as market_flags,
+       r.period_end as financial_period_end, r.risk_signal, r.flags as financial_flags, r.altman_z, r.altman_zone,
+       m.as_of_date as market_as_of, m.close, m.flags as market_flags, m.beta_1y, m.relative_volatility,
+       m.relative_drawdown_90d,
        coalesce(e.open_event_count, 0) as open_event_count,
        v.suggested_modules, v.trigger_reason as suggestion_reason
 from ops.watchlist w

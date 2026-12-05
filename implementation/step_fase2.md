@@ -23,8 +23,8 @@ Open decisions are listed in `fase2.md` §6. Steps marked **(author)** are built
 - **Depends on:** D2.1, D2.2, D2.3, D2.6, D2.10.
 
 ## 2.5 L2 endpoint, article storage and event study
-- `backend/news.py`: store articles (URL unique), map to the ticker, compute t−1→t+1 and t−1→t+5 returns from `silver.price_history` (IDX calendar); `POST /reviews/items/{review_id}/web-research` validates, stores, links `review.evidence` and returns the event-study returns.
-- **Verify:** unit tests for the event study (publication on a holiday, after the close, no date, missing prices); integration test for a duplicate URL across two tickers (one article, two mappings).
+- `backend/news.py`: store articles (URL unique), map to the ticker, compute t−1→t+1 and t−1→t+5 returns from `silver.price_history` (IDX calendar) plus market-model abnormal returns (D1.24: AR = R − β·R_IHSG, β = `gold.market_signals.beta_1y` of the last session before the article; a migration adds `abnormal_return_t1`, `abnormal_return_t5`, `beta_used` to `rag.news_event_returns`); `POST /reviews/items/{review_id}/web-research` validates, stores, links `review.evidence` and returns the event-study returns.
+- **Verify:** unit tests for the event study (publication on a holiday, after the close, no date, missing prices, abnormal return with a known beta, no beta available → abnormal return empty); integration test for a duplicate URL across two tickers (one article, two mappings).
 - **Depends on:** D2.14, D2.15.
 
 ## 2.6 L3 endpoint

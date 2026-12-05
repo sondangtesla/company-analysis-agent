@@ -15,9 +15,9 @@ Open decisions are listed in `fase4.md` §6.
 - **Depends on:** D4.6.
 
 ## 4.3 Page 1: Watchlist
-- Table (D4.2), row selection, module checkboxes per selected row (D4.3), "Run review" → `POST /reviews`, then navigate to the new batch; error display for 409 cases.
+- Table (D4.2) with the quant filters (D1.25: Altman zone, beta range, relative-drawdown range, from `GET /watchlist`), row selection, module checkboxes per selected row (D4.3), "Run review" → `POST /reviews`, then navigate to the new batch; error display for 409 cases.
 - **Verify:** manual check with the seeded data; build passes.
-- **Depends on:** D4.2, D4.3.
+- **Depends on:** D4.2, D4.3, D1.25.
 
 ## 4.4 Page 2: Ticker detail
 - Data from `GET /companies/{ticker}`: profile header, price vs IHSG chart, aspect scores, ratio trends (D4.5), flags, data-quality issues, review history (links to reports).

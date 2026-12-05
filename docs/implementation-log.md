@@ -48,10 +48,10 @@ Suggestions: AKRA/WIKA/GOTO → `L1,L2,L3` (`new_candidate`); JSMR and EXCL → 
 
 Mismatch worth noting: WIKA's risk aspect scores 100 and its price aspect 68.9, because the stock is suspended (flat price, zero volatility, 0% one-year return); see Finding F1.5.
 
-### Not verified yet (needs the author)
+### Author checks (2026-12-05)
 
-- Acceptance 1 (`docker compose up`, `/health` from the n8n container): Docker Desktop was not running.
-- Acceptance 3 (integration tests) and 6 (simulated gap on the test branch): `TEST_DATABASE_URL` is not set. The gap scenario is covered by `test_price_gap_is_closed_by_next_run`.
+- Acceptance 1: `docker compose up` runs `api` and `n8n`; `GET /health` returns `status: ok, database: true` from the host and from the n8n container (`http://api:8000/health`).
+- Acceptance 3 and 6: `pytest -m integration` against the Neon test branch: 10 passed (includes the simulated price gap).
 
 ### Deviations and interpretations
 
@@ -67,3 +67,17 @@ Mismatch worth noting: WIKA's risk aspect scores 100 and its price aspect 68.9, 
 10. **The old `MISSING_DATA` flag** from `analytics.py` was not ported; missing items go to `silver.data_quality_issues` as `missing_required_item`.
 11. **`weak_fundamentals`** uses the band even when the score is marked unreliable.
 12. **`SPEC.md`** updated for D1.15–D1.19 (§4.2, §4.3, §4.6, §4.7, §4.8; approved 2026-12-04). The `README.md` still lists the old −35% threshold; the README is rewritten in Phase 5.
+
+### Change after the phase (2026-12-05)
+
+- `deal_value` made optional (author decision): migration `003_optional_deal_value.sql` (applied to Neon main; the test branch migrates itself), `WatchlistRowIn.deal_value` optional (empty cell → null, otherwise > 0), 4 new unit tests and 1 integration test. Tests: 97 unit and 11 integration passed.
+- `docs/cheatsheet.md` added (common commands).
+
+### Quantitative additions (2026-12-05, D1.20–D1.25)
+
+- Migration `004_quant_metrics.sql`; Altman Z''-score per period with the `DISTRESS_ZONE` flag (`fin-v2`); beta, IHSG volatility and drawdown, relative volatility and relative drawdown per session (`mkt-v2`). Stored gold rows with an older `calc_version` are recomputed from silver on the next run, without calling yfinance.
+- `GET /watchlist` returns `altman_z`, `altman_zone`, `beta_1y`, `relative_volatility`, `relative_drawdown_90d` for the Phase 4 filters. Abnormal returns (D1.24) are planned in `fase2.md`, dashboard filters (D1.25) in `fase4.md`.
+- Tests: 112 unit tests (formula, zone edges, missing inputs, beta of a levered copy, relative drawdown, flat benchmark) and 12 integration tests (including a recompute after a `calc_version` change) pass.
+- Real-data run (Neon main): 13 tickers `succeeded`. Zones: distress GOTO (−7.58), WIKA (1.52), EXCL (2.61); grey JSMR (4.20), UNVR (4.64); the rest safe. `new_high_financial_flag` events opened for GOTO, WIKA and EXCL, as announced when the decision was taken. EXCL's suggestion moved from `weak_fundamentals` to `L1,L2,L3` (`change_detected`).
+- Interpretations: working capital falls back to current assets − current liabilities and EBIT to operating income when yfinance has no such row; the beta window follows the stock's own trading dates.
+- Limitation: WIKA (suspended) shows beta 0 and a relative drawdown of +27 points ("better than IHSG"); same cause as Finding F1.5.

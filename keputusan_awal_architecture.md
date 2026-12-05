@@ -167,3 +167,9 @@ Implementation guardrails: shadcn/ui components, API types generated from the Fa
   4. **`weak_fundamentals` precedence:** sheet override → new candidate → HIGH event → other open event → `weak_fundamentals` (no open event, weak band, not reviewed in 30 days; suggests L1, L2/L3 optional) → quarterly. `review.items.trigger_reason` gains `weak_fundamentals`.
   5. **Price backfill:** two years instead of one, because one IDX year (~238 sessions) is shorter than the 252-session windows.
   6. Known limitation: a suspended stock, or one stuck at the Rp50 floor, shows calm market signals.
+- 2026-12-05: **`deal_value` becomes optional** (schema change, migration 003): a candidate may be analysed before any deal size is known. It is not part of the quantitative score; when present it gives the review reports their materiality context.
+- 2026-12-05: **quantitative-finance additions** (D1.20–D1.25 in `implementation/fase1.md`):
+  1. **Altman Z''-score** (emerging-market version) per period; the distress zone becomes the HIGH flag `DISTRESS_ZONE`. Kept out of the 0–100 score to avoid double counting.
+  2. **Beta** against IHSG (252 sessions), **relative volatility** and **relative drawdown** stored daily as information and dashboard filters.
+  3. **Event study** uses market-model **abnormal returns** (AR = R − β·R_IHSG) next to raw returns (Phase 2).
+  4. Dashboard watchlist filters for Altman zone, beta and relative drawdown (Phase 4).

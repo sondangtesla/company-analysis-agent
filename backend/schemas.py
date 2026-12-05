@@ -267,7 +267,7 @@ class WatchlistRowIn(BaseModel):
     company_name: str = Field(..., min_length=1, max_length=200)
     relationship_status: RelationshipStatus
     evaluation_purpose: EvaluationPurpose
-    deal_value: float = Field(..., gt=0, description="IDR")
+    deal_value: Optional[float] = Field(None, gt=0, description="IDR; optional (unknown for early candidates)")
     report_location: Optional[str] = None
     analysis_modules: Optional[list[ModuleCode]] = Field(None, description="Override, e.g. 'L1,L3'")
     sheet_row: Optional[int] = None
@@ -295,7 +295,9 @@ class WatchlistRowIn(BaseModel):
 
     @field_validator("deal_value", mode="before")
     @classmethod
-    def _deal(cls, v: Any) -> float:
+    def _deal(cls, v: Any) -> Optional[float]:
+        if v is None or (isinstance(v, str) and not v.strip()):
+            return None
         return parse_idr_amount(v)
 
     @field_validator("analysis_modules", mode="before")

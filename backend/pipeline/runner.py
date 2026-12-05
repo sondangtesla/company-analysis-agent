@@ -101,19 +101,20 @@ def _ratios_step(conn, ticker: str, silver_changed: bool) -> list[dict[str, Any]
             with conn.cursor() as cur:
                 cur.executemany(
                     """insert into gold.financial_ratios (ticker, frequency, period_end, current_ratio, debt_to_equity,
-                           operating_margin, free_cash_flow, fcf_margin, roe, revenue_growth, inputs, flags,
-                           risk_signal, calc_version, source_fetch_id)
-                       values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                           operating_margin, free_cash_flow, fcf_margin, roe, revenue_growth, altman_z, altman_zone,
+                           inputs, flags, risk_signal, calc_version, source_fetch_id)
+                       values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                        on conflict (ticker, frequency, period_end) do update set
                          current_ratio = excluded.current_ratio, debt_to_equity = excluded.debt_to_equity,
                          operating_margin = excluded.operating_margin, free_cash_flow = excluded.free_cash_flow,
                          fcf_margin = excluded.fcf_margin, roe = excluded.roe,
-                         revenue_growth = excluded.revenue_growth, inputs = excluded.inputs, flags = excluded.flags,
+                         revenue_growth = excluded.revenue_growth, altman_z = excluded.altman_z,
+                         altman_zone = excluded.altman_zone, inputs = excluded.inputs, flags = excluded.flags,
                          risk_signal = excluded.risk_signal, calc_version = excluded.calc_version,
                          source_fetch_id = excluded.source_fetch_id, computed_at = now()""",
                     [(ticker, r["frequency"], r["period_end"], r["current_ratio"], r["debt_to_equity"],
                       r["operating_margin"], r["free_cash_flow"], r["fcf_margin"], r["roe"], r["revenue_growth"],
-                      Jsonb(r["inputs"]), Jsonb(r["flags"]), r["risk_signal"], config.CALC_VERSION_FIN, fetch_id)
+                      r["altman_z"], r["altman_zone"], Jsonb(r["inputs"]), Jsonb(r["flags"]), r["risk_signal"], config.CALC_VERSION_FIN, fetch_id)
                      for r in rows],
                 )
     return conn.execute(
@@ -138,21 +139,25 @@ def _market_step(conn, ticker: str, benchmark: pd.Series, ratio_rows: list[dict[
         return [], []
     signals = gold_market.compute_signals(history, benchmark, _shares_outstanding(ratio_rows))
     records = gold_market.to_records(signals)
-    last = conn.execute(
-        "select max(as_of_date) as d from gold.market_signals where ticker = %s", (ticker,)
-    ).fetchone()["d"]
+    stored = conn.execute(
+        """select max(as_of_date) as d, bool_or(calc_version <> %s) as outdated
+           from gold.market_signals where ticker = %s""",
+        (config.CALC_VERSION_MKT, ticker),
+    ).fetchone()
+    last = stored["d"]
     new = [r for r in records if last is None or r["as_of_date"] > last]
+    # A new calc_version recomputes every stored date from silver (no API call)
+    to_write = records if stored["outdated"] else new
     with conn.cursor() as cur:
         cur.executemany(
-            """insert into gold.market_signals (ticker, as_of_date, close, return_1m, return_3m, return_1y,
-                   benchmark_return_1m, benchmark_return_3m, benchmark_return_1y, max_drawdown_90d, volatility_30d,
-                   volatility_30d_median_1y, market_cap, flags, calc_version)
-               values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-               on conflict (ticker, as_of_date) do nothing""",
-            [(ticker, r["as_of_date"], r["close"], r["return_1m"], r["return_3m"], r["return_1y"],
-              r["benchmark_return_1m"], r["benchmark_return_3m"], r["benchmark_return_1y"], r["max_drawdown_90d"],
-              r["volatility_30d"], r["volatility_30d_median_1y"], r["market_cap"], Jsonb(r["flags"]),
-              config.CALC_VERSION_MKT) for r in new],
+            f"""insert into gold.market_signals (ticker, as_of_date, {", ".join(gold_market.SIGNAL_COLUMNS)},
+                   flags, calc_version)
+               values (%s, %s, {", ".join(["%s"] * len(gold_market.SIGNAL_COLUMNS))}, %s, %s)
+               on conflict (ticker, as_of_date) do update set
+                 {", ".join(f"{c} = excluded.{c}" for c in gold_market.SIGNAL_COLUMNS)},
+                 flags = excluded.flags, calc_version = excluded.calc_version, computed_at = now()""",
+            [(ticker, r["as_of_date"], *[r[c] for c in gold_market.SIGNAL_COLUMNS], Jsonb(r["flags"]),
+              config.CALC_VERSION_MKT) for r in to_write],
         )
     return new, records
 
@@ -162,7 +167,7 @@ def _ratio_as_dict(row: Optional[dict[str, Any]]) -> Optional[dict[str, Any]]:
         return None
     out = dict(row)
     for key in ("current_ratio", "debt_to_equity", "operating_margin", "free_cash_flow", "fcf_margin", "roe",
-                "revenue_growth"):
+                "revenue_growth", "altman_z"):
         out[key] = float(out[key]) if out[key] is not None else None
     return out
 

@@ -61,7 +61,7 @@ WORKFLOW 2: RISK REVIEW (analyst-triggered)
 ## 4. Workflow 1: Data Pipeline
 
 ### 4.1 Intake (Google Sheets)
-- User columns: `ticker`, `company_name`, `relationship_status` (`candidate` | `active_partner`), `evaluation_purpose` (`Strategic Partnership` | `Minority Investment` | `Joint Venture`), `deal_value` (IDR), `report_location` (Drive file or folder link; newest PDF in a folder is used; optional), `analysis_modules` (optional override, comma-separated, e.g. `L1,L3`).
+- User columns: `ticker`, `company_name`, `relationship_status` (`candidate` | `active_partner`), `evaluation_purpose` (`Strategic Partnership` | `Minority Investment` | `Joint Venture`), `deal_value` (IDR, optional), `report_location` (Drive file or folder link; newest PDF in a folder is used; optional), `analysis_modules` (optional override, comma-separated, e.g. `L1,L3`).
 - Columns written back by n8n: `intake_status` (`added` | `updated` | `invalid_ticker` | `error`), `intake_message`, `processed_at`.
 - n8n sends all unprocessed rows in one `POST /watchlist` call and writes the per-row result back.
 - The seed partners are loaded from the same sheet. `ops.watchlist` is the source of truth.
@@ -94,6 +94,7 @@ WORKFLOW 2: RISK REVIEW (analyst-triggered)
 | Revenue growth | Revenue / previous-year revenue − 1 | — (score only) |
 | Consecutive losses | Net income < 0 in the two latest years | `LOSS_TWO_YEARS` (HIGH) |
 | Earnings quality | Net income > 0 and operating cash flow < 0 | `PROFIT_WITHOUT_CASH` (MEDIUM) |
+| Altman Z''-score (emerging markets) | 3.25 + 6.56·WC/TA + 3.26·RE/TA + 6.72·EBIT/TA + 1.05·Equity/TL | `< 4.15` → `DISTRESS_ZONE` (HIGH); 4.15–5.85 grey (info); not part of the 0–100 score |
 
 Ratios are computed only for periods where all required items exist. Operating cash flow is mapped from the direct-method label when `Operating Cash Flow` is absent (or derived as FCF − CapEx). Issuers reporting in a currency other than IDR are out of scope for the capstone version.
 
@@ -105,6 +106,8 @@ Ratios are computed only for periods where all required items exist. Operating c
 | 30-day volatility | Annualised std. dev. of daily returns | `> 2.5 ×` its one-year median → `VOLATILITY_SPIKE` (MEDIUM) |
 | 3/12-month return | Close / close 63 or 252 trading days earlier − 1 | — (score only) |
 | Relative returns | 1/3/12-month return minus the IHSG return over the same window | — (score only) |
+| Beta | OLS beta of 252 daily returns against IHSG | — (information, filter, abnormal returns) |
+| Relative volatility / drawdown | 30-day volatility ÷ IHSG volatility; 90-day max drawdown − IHSG drawdown | — (information, filter) |
 
 The thresholds of the first three signals were set from measured IDX distributions (Finding F1.5 in `implementation/fase1.md`).
 
@@ -139,7 +142,7 @@ Gold numbers are always passed as context, even when L1 is not selected.
 
 ### 5.3 Web research and event study (L2)
 - The agent returns the articles it used; n8n sends them with the insights to `POST /reviews/items/{review_id}/web-research`.
-- Python validates the output, stores the articles (`rag.news_articles`, one row per unique URL; `rag.news_article_tickers`, many-to-many ticker mapping), computes the **event study** (stock return from t−1 to t+1 and from t−1 to t+5 around each publication date, stored in `rag.news_event_returns`) and returns the returns, so the price–news correlation can be written.
+- Python validates the output, stores the articles (`rag.news_articles`, one row per unique URL; `rag.news_article_tickers`, many-to-many ticker mapping), computes the **event study** (stock return and market-model abnormal return, AR = R − β·R_IHSG, from t−1 to t+1 and from t−1 to t+5 around each publication date, stored in `rag.news_event_returns`) and returns the returns, so the price–news correlation can be written.
 - Price–news correlation covers: negative news followed by a drop; a drop with no explaining news; major news with no price reaction.
 
 ### 5.4 Document analysis (L3)

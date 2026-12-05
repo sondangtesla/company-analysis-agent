@@ -13,7 +13,7 @@ Everything Python must provide for an analyst-triggered review exists and is tes
 **Python (generated, reviewed by the author)**
 - Pydantic schemas: L2 web-research output, L3 document-analysis output, final assessment (candidate/partner recommendation enums, conditions rule), failure, status, decisions.
 - `POST /reviews` (+ webhook call to n8n), `GET /reviews`, `GET /reviews/{batch_id}` (with digest payload + HTML when complete), `POST /reviews/{batch_id}/status`, `GET /reviews/items/{review_id}`, `POST /reviews/items/{review_id}/web-research`, `POST /reviews/items/{review_id}/document-analysis`, `POST /reviews/items/{review_id}/assessment`, `POST /reviews/items/{review_id}/failure`, `POST /reviews/{batch_id}/decisions`.
-- `news.py`: article storage (URL de-duplication), ticker mapping, event study into `rag.news_event_returns`.
+- `news.py`: article storage (URL de-duplication), ticker mapping, event study into `rag.news_event_returns`, including abnormal returns (D1.24: AR = R − β·R_IHSG, β = `beta_1y` before the article; migration adds `abnormal_return_t1`, `abnormal_return_t5`, `beta_used`).
 - `insights.py`: embeddings (`text-embedding-3-small` through `openai`) into `rag.insights`, similarity search.
 - `mcp_server.py`: `get_review_context`, `get_module_results`, `search_past_insights` at `/mcp` (streamable HTTP).
 - Digest HTML (Bahasa Indonesia) built by FastAPI.

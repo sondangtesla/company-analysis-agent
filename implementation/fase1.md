@@ -1,6 +1,6 @@
 # Phase 1: Foundation & Data Pipeline (Workflow 1, IDX)
 
-**Status:** Implemented 2026-12-04; waiting for the author's checks (acceptance 1, 3 and 6 need Docker Desktop and `TEST_DATABASE_URL`). All decisions D1.1–D1.19 taken. Report: `docs/implementation-log.md`.
+**Status:** Implemented 2026-12-04; acceptance 1, 3 and 6 verified 2026-12-05; only the author's seed review is open. All decisions D1.1–D1.25 taken (D1.20–D1.25, quantitative additions, on 2026-12-05). Report: `docs/implementation-log.md`.
 **Planned window:** 4–6 Dec 2026
 **Note:** this phase merges the former "Phase 0 – Foundation" into Phase 1.
 **Sources:** `SPEC.md` §3, §4, §7, §8, §9 · `keputusan_awal_architecture.md` §3 and Change Log (2026-12-02 entries)
@@ -24,7 +24,7 @@ Review backend, news, insights and MCP (Phase 2); n8n workflows (Phases 2–3, b
 
 ## 4. Approved Database Schema (DDL)
 
-Approved on 2026-11-27; IDX and review-module changes approved on 2026-12-02. Items marked ⚠️ were proposed beyond the spec and approved.
+Approved on 2026-11-27; IDX and review-module changes approved on 2026-12-02. Later changes are separate migrations, not edits to this block: `002_weak_fundamentals` (D1.18), `003_optional_deal_value` (2026-12-05), `004_quant_metrics` (D1.20–D1.23). Items marked ⚠️ were proposed beyond the spec and approved.
 
 ```sql
 create extension if not exists vector;
@@ -354,7 +354,7 @@ where w.relationship_status <> 'terminated';
 ```
 
 Approved notes on the schema:
-- `deal_value` is required for every ticker, including existing partners (for partners: the value of the running contract), in IDR.
+- `deal_value` is in IDR (for partners: the value of the running contract). ~~Required for every ticker~~: made **optional** on 2026-12-05 by the author (migration `003_optional_deal_value.sql`), since a candidate may be analysed before a deal size is known; when given it must be positive.
 - The view-only `trigger_reason = 'sheet_override'` is stored as `analyst_manual` when a review is created.
 - The `rag` and `review` tables are created now so the schema is complete; they are used from Phase 2.
 
@@ -463,6 +463,12 @@ Limitation: a suspended stock (WIKA, flat price) or a stock stuck at the IDX flo
 | D1.17 | Market-signal thresholds for IDX (`PRICE_SHOCK`, `DEEP_DRAWDOWN`, `VOLATILITY_SPIKE`) | **Decided (2026-12-04):** `PRICE_SHOCK` 1-month return ≤ −20% (unchanged); `DEEP_DRAWDOWN` 90-day max drawdown ≤ **−40%** (was −35%); `VOLATILITY_SPIKE` 30-day volatility > **2.5 ×** its one-year median (was 2 ×). Measurements in Finding F1.5 |
 | D1.18 | Precedence of the `weak_fundamentals` suggestion over the event rules | **Decided (2026-12-04):** precedence sheet override → new candidate → HIGH event → other open event → `weak_fundamentals` → quarterly. `weak_fundamentals` applies only when no event is open, the latest total score band is `weak`, and the ticker was never reviewed or last reviewed more than **30 days** ago; it suggests `L1` (L2/L3 shown as optional on the dashboard). `review.items.trigger_reason` gains the value `weak_fundamentals` (migration 002) |
 | D1.19 | Price backfill length for new tickers (one year of IDX data has ~238 sessions, fewer than the 252 needed for `return_1y` and the ~273 needed for the one-year volatility median) | **Decided (2026-12-04):** **2 years** (730 calendar days) instead of one year, so every signal exists on the first run and charts get a full year of signal history |
+| D1.20 | Altman formula and zones | **Decided (2026-12-05):** emerging-market Z''-score = 3.25 + 6.56·(working capital / total assets) + 3.26·(retained earnings / total assets) + 6.72·(EBIT / total assets) + 1.05·(book equity / total liabilities). Zones: > 5.85 `safe`, 4.15–5.85 `grey`, < 4.15 `distress`. Computed per annual and quarterly period (`fin-v2`) |
+| D1.21 | Role of the Altman score | **Decided (2026-12-05):** `distress` → flag `DISTRESS_ZONE` (HIGH), which feeds `risk_signal` and change events; `grey` is information only. Not part of the 0–100 score (avoids double counting with leverage and profitability) |
+| D1.22 | Beta | **Decided (2026-12-05):** OLS beta (cov/var) of 252 daily returns against IHSG, stored daily in `gold.market_signals.beta_1y` (`mkt-v2`). Information, dashboard filter and abnormal returns; no flag, not in the score |
+| D1.23 | Relative volatility and drawdown | **Decided (2026-12-05):** `relative_volatility` = 30-day volatility / IHSG 30-day volatility; `relative_drawdown_90d` = 90-day max drawdown − IHSG 90-day max drawdown; IHSG values stored as `benchmark_volatility_30d`, `benchmark_max_drawdown_90d`. Information and dashboard filter; no flag |
+| D1.24 | Abnormal return in the event study | **Decided (2026-12-05), built in Phase 2:** market model AR = R − β·R_IHSG with β = `beta_1y` of the last session before the article (no look-ahead); cumulative t−1→t+1 and t−1→t+5; new columns `abnormal_return_t1`, `abnormal_return_t5`, `beta_used` in `rag.news_event_returns`; raw returns kept |
+| D1.25 | Dashboard quant filters | **Decided (2026-12-05), built in Phase 4:** watchlist filters for Altman zone, beta range and relative-drawdown range |
 
 ### 8.1 Score anchors and weights (D1.16, `score-v1`)
 

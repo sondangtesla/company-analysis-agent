@@ -82,6 +82,12 @@ LIQUIDITY_MIN: float = 1.0           # current ratio below -> LOW_LIQUIDITY (MED
 LEVERAGE_MAX: float = 2.0            # DER above -> HIGH_LEVERAGE (HIGH)
 THIN_MARGIN: float = 0.05            # operating margin below -> THIN_OPERATING_MARGIN (MEDIUM)
 
+# Altman Z''-score, emerging-market version (D1.20, D1.21)
+ALTMAN_CONSTANT: float = 3.25
+ALTMAN_COEFFICIENTS: dict[str, float] = {"wc_ta": 6.56, "re_ta": 3.26, "ebit_ta": 6.72, "eq_tl": 1.05}
+ALTMAN_SAFE_ABOVE: float = 5.85
+ALTMAN_DISTRESS_BELOW: float = 4.15     # below -> DISTRESS_ZONE (HIGH)
+
 # ---------------------------------------------------------------------------
 # Market flag thresholds (D1.17, decided 2026-12-04)
 # ---------------------------------------------------------------------------
@@ -137,8 +143,8 @@ BAND_NEEDS_ATTENTION_MIN: float = 50.0
 # ---------------------------------------------------------------------------
 # Calculation versions stored on every gold row
 # ---------------------------------------------------------------------------
-CALC_VERSION_FIN: str = "fin-v1"
-CALC_VERSION_MKT: str = "mkt-v1"
+CALC_VERSION_FIN: str = "fin-v2"          # v2: Altman Z'' (D1.20)
+CALC_VERSION_MKT: str = "mkt-v2"          # v2: beta and relative signals (D1.22, D1.23)
 CALC_VERSION_SCORE: str = "score-v1"
 
 # ---------------------------------------------------------------------------

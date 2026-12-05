@@ -71,3 +71,30 @@ def test_market_cap_uses_shares_outstanding():
     assert sig.iloc[-1]["market_cap"] == 11000
     records = gm.to_records(sig)
     assert records[0]["return_1m"] is None and records[-1]["market_cap"] == 11000
+
+
+def test_beta_of_a_levered_copy_of_the_benchmark():
+    rng = np.random.default_rng(1)
+    m = rng.normal(0, 0.01, 300)
+    bench_px = 1000 * np.cumprod(1 + m)
+    stock_px = 100 * np.cumprod(1 + 1.5 * m)
+    prices = series(list(stock_px))
+    bench = pd.Series(bench_px, index=prices.index)
+    sig = gm.compute_signals(prices, bench)
+    assert sig.iloc[-1]["beta_1y"] == pytest.approx(1.5, rel=1e-6)
+    assert sig.iloc[-1]["relative_volatility"] == pytest.approx(1.5, rel=1e-6)
+    assert np.isnan(sig.iloc[100]["beta_1y"])                    # window not filled yet
+
+
+def test_relative_drawdown():
+    idx_values = [100.0] * 40 + [100.0] + [80.0] * 22             # benchmark -20%
+    stock_values = [100.0] * 40 + [100.0] + [50.0] * 22           # stock -50%
+    prices = series(stock_values)
+    sig = gm.compute_signals(prices, pd.Series(idx_values, index=prices.index))
+    assert sig.iloc[-1]["relative_drawdown_90d"] == pytest.approx(-0.30)
+
+
+def test_flat_benchmark_gives_no_beta():
+    prices = series([10.0 + i for i in range(300)])
+    sig = gm.compute_signals(prices, pd.Series([1000.0] * 300, index=prices.index))
+    assert np.isnan(sig.iloc[-1]["beta_1y"]) and np.isnan(sig.iloc[-1]["relative_volatility"])

@@ -1,22 +1,24 @@
 # Project Status and Hand-off
 
-**Updated:** 2026-12-04
-**Current position:** **Phase 1 implemented** (2026-12-04); real-data run on Neon main done; waiting for the author's checks before Phase 2. Old code (`agent.py`, `ingestion.py`, `analytics.py`) stays until Phase 2.
+**Updated:** 2026-12-05
+**Current position:** **Phase 1 implemented and verified** (2026-12-04/05), including the quantitative additions (Altman Z'', beta, relative volatility/drawdown; D1.20–D1.23) and optional `deal_value`. Migrations 001–004 applied on Neon main. Old code (`agent.py`, `ingestion.py`, `analytics.py`) stays until Phase 2.
 
 ## Where the decisions live
 
 | File | Content |
 |---|---|
-| `keputusan_awal_architecture.md` | Locked decision record; read the Change Log (2026-11-27 and 2026-12-02 entries) |
+| `keputusan_awal_architecture.md` | Locked decision record; read the Change Log (2026-11-27, 2026-12-02, 2026-12-04 and 2026-12-05 entries) |
 | `SPEC.md` | Build specification (IDX capstone version) |
 | `implementation/fase{1..5}.md` | Scope, approved items, open decisions, acceptance criteria per phase |
 | `implementation/step_fase{1..5}.md` | Detailed steps per phase |
+| `docs/implementation-log.md`, `notes/learning-log.md` | Phase reports (English) and learning notes (Bahasa Indonesia) |
+| `docs/cheatsheet.md` | Common commands |
 
 ## Next action
 
-1. Author: start Docker Desktop (`docker compose up -d --build`, check `/health` from n8n), create the Neon test branch and set `TEST_DATABASE_URL`, then run `pytest -m integration`.
-2. Author: review the seed file; approve the first commit. (`SPEC.md` text for D1.15–D1.19 and the negative-equity DER rule were approved on 2026-12-04.)
-3. Then Phase 2 (start by showing its open decisions in `fase2.md`).
+1. Docker and integration tests verified 2026-12-05.
+2. Author: review the seed file (purposes, deal values).
+3. Then Phase 2 (start by showing its open decisions in `fase2.md`); it also builds the abnormal returns (D1.24). Phase 4 adds the quant filters (D1.25).
 
 ## Division of work (confirmed 2026-12-04)
 

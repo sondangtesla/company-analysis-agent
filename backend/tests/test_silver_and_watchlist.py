@@ -98,3 +98,16 @@ def test_upsert_rows_reports_invalid_rows_without_touching_the_database():
     ], price_check=lambda s: False)
     assert [r.intake_status for r in results] == ["invalid_ticker", "invalid_ticker", "error"]
     assert results[0].sheet_row == 2 and results[1].ticker == "NOPE.JK"
+
+
+@pytest.mark.parametrize("value", [None, "", "  "])
+def test_deal_value_is_optional(value):
+    row = WatchlistRowIn.model_validate({"ticker": "AKRA", "company_name": "AKR", "relationship_status": "candidate",
+                                         "evaluation_purpose": "Joint Venture", "deal_value": value})
+    assert row.deal_value is None
+
+
+def test_deal_value_must_be_positive_when_given():
+    with pytest.raises(ValueError):
+        WatchlistRowIn.model_validate({"ticker": "AKRA", "company_name": "AKR", "relationship_status": "candidate",
+                                       "evaluation_purpose": "Joint Venture", "deal_value": 0})

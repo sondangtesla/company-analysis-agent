@@ -44,7 +44,7 @@ def test_migrations_are_idempotent(migrated_db):
                where table_schema in ('ops','bronze','silver','gold','rag','review')""")}
         versions = {r["version"] for r in conn.execute("select version from ops.schema_migrations")}
     assert {"ops.watchlist", "gold.quant_scores", "rag.insights", "review.items", "gold.v_review_suggestions"} <= tables
-    assert {"001_init", "002_weak_fundamentals"} <= versions
+    assert {"001_init", "002_weak_fundamentals", "003_optional_deal_value", "004_quant_metrics"} <= versions
 
 
 # ---------------------------------------------------------------------------
@@ -58,6 +58,12 @@ def test_watchlist_insert_update_invalid_mix(clean_db):
     assert second[0].intake_status == "updated"
     entry = watchlist.get_entry("TLKM.JK")
     assert entry["analysis_modules_override"] == ["L1", "L3"]
+
+
+def test_watchlist_row_without_deal_value(clean_db):
+    row = {**seed_row("AKRA", status="candidate"), "deal_value": None}
+    assert watchlist.upsert_rows([row], price_check=lambda s: True)[0].intake_status == "added"
+    assert watchlist.get_entry("AKRA.JK")["deal_value"] is None
 
 
 def test_seed_loader(clean_db, monkeypatch):
@@ -242,3 +248,22 @@ def test_company_endpoint_shape_and_404(clean_db, mocked_yf):
     listing = client.get("/watchlist").json()
     assert listing[0]["ticker"] == "TLKM.JK" and listing[0]["total_score"] is not None
     assert client.get("/health").json()["database"] is True
+
+
+def test_new_calc_version_recomputes_gold_from_silver(clean_db, mocked_yf):
+    watchlist.upsert_rows([seed_row("TLKM")], price_check=lambda s: True)
+    _run()
+    with db.transaction() as conn:
+        conn.execute("update gold.market_signals set calc_version = 'mkt-v1', beta_1y = null")
+        conn.execute("update gold.financial_ratios set calc_version = 'fin-v1', altman_z = null")
+    calls_before = len(mocked_yf["download_calls"])
+    _, status = _run()
+    assert status == "succeeded" and len(mocked_yf["download_calls"]) == calls_before
+    with db.connection() as conn:
+        mkt = conn.execute("""select count(*) filter (where calc_version <> %s) old,
+                                     count(beta_1y) betas from gold.market_signals""",
+                           (config.CALC_VERSION_MKT,)).fetchone()
+        fin = conn.execute("select count(*) filter (where calc_version <> %s) old, count(altman_z) z "
+                           "from gold.financial_ratios", (config.CALC_VERSION_FIN,)).fetchone()
+    assert mkt["old"] == 0 and mkt["betas"] > 0
+    assert fin["old"] == 0 and fin["z"] > 0

@@ -20,6 +20,15 @@ def _max_drawdown(window: np.ndarray) -> float:
     return float(np.min(window / peaks - 1.0))
 
 
+def _drawdown_series(px: pd.Series) -> pd.Series:
+    return px.rolling(config.WINDOW_90D, min_periods=config.WINDOW_90D).apply(_max_drawdown, raw=True)
+
+
+def _volatility_series(daily: pd.Series) -> pd.Series:
+    return daily.rolling(config.VOLATILITY_WINDOW, min_periods=config.VOLATILITY_WINDOW).std() \
+        * math.sqrt(config.ANNUALISATION_DAYS)
+
+
 def compute_signals(prices: pd.DataFrame, benchmark: Optional[pd.Series],
                     shares_outstanding: Optional[float] = None) -> pd.DataFrame:
     """Signals for every date of `prices`.
@@ -37,23 +46,34 @@ def compute_signals(prices: pd.DataFrame, benchmark: Optional[pd.Series],
     for name, window in (("1m", config.WINDOW_1M), ("3m", config.WINDOW_3M), ("1y", config.WINDOW_1Y)):
         out[f"return_{name}"] = px / px.shift(window) - 1
 
+    out["max_drawdown_90d"] = _drawdown_series(px)
+    daily = px.pct_change()
+    vol = _volatility_series(daily)
+    out["volatility_30d"] = vol
+    out["volatility_30d_median_1y"] = vol.rolling(config.WINDOW_1Y, min_periods=config.WINDOW_1Y).median()
+    out["market_cap"] = out["close"] * shares_outstanding if shares_outstanding else np.nan
+
     if benchmark is not None and not benchmark.empty:
         bench = benchmark.sort_index().astype(float)
         for name, window in (("1m", config.WINDOW_1M), ("3m", config.WINDOW_3M), ("1y", config.WINDOW_1Y)):
             bench_ret = bench / bench.shift(window) - 1
             out[f"benchmark_return_{name}"] = bench_ret.reindex(out.index)
+        bench_daily = bench.pct_change()
+        out["benchmark_volatility_30d"] = _volatility_series(bench_daily).reindex(out.index)
+        out["benchmark_max_drawdown_90d"] = _drawdown_series(bench).reindex(out.index)
+        # D1.22: OLS beta over 252 sessions; the stock's trading dates drive the window
+        pair = pd.DataFrame({"r": daily, "m": bench_daily.reindex(out.index)})
+        cov = pair["r"].rolling(config.WINDOW_1Y, min_periods=config.WINDOW_1Y).cov(pair["m"])
+        var = pair["m"].rolling(config.WINDOW_1Y, min_periods=config.WINDOW_1Y).var()
+        out["beta_1y"] = cov / var.where(var > 0)
+        # D1.23: relative signals
+        out["relative_volatility"] = out["volatility_30d"] / out["benchmark_volatility_30d"].where(
+            out["benchmark_volatility_30d"] > 0)
+        out["relative_drawdown_90d"] = out["max_drawdown_90d"] - out["benchmark_max_drawdown_90d"]
     else:
-        for name in ("1m", "3m", "1y"):
-            out[f"benchmark_return_{name}"] = np.nan
-
-    out["max_drawdown_90d"] = px.rolling(config.WINDOW_90D, min_periods=config.WINDOW_90D).apply(
-        _max_drawdown, raw=True)
-    daily = px.pct_change()
-    vol = daily.rolling(config.VOLATILITY_WINDOW, min_periods=config.VOLATILITY_WINDOW).std() \
-        * math.sqrt(config.ANNUALISATION_DAYS)
-    out["volatility_30d"] = vol
-    out["volatility_30d_median_1y"] = vol.rolling(config.WINDOW_1Y, min_periods=config.WINDOW_1Y).median()
-    out["market_cap"] = out["close"] * shares_outstanding if shares_outstanding else np.nan
+        for col in ("benchmark_return_1m", "benchmark_return_3m", "benchmark_return_1y", "benchmark_volatility_30d",
+                    "benchmark_max_drawdown_90d", "beta_1y", "relative_volatility", "relative_drawdown_90d"):
+            out[col] = np.nan
 
     out["flags"] = [market_flags(row) for row in out.to_dict("records")]
     return out
@@ -94,6 +114,8 @@ def market_flags(row: dict[str, Any]) -> list[dict[str, str]]:
 SIGNAL_COLUMNS = [
     "close", "return_1m", "return_3m", "return_1y", "benchmark_return_1m", "benchmark_return_3m",
     "benchmark_return_1y", "max_drawdown_90d", "volatility_30d", "volatility_30d_median_1y", "market_cap",
+    "beta_1y", "benchmark_volatility_30d", "benchmark_max_drawdown_90d", "relative_volatility",
+    "relative_drawdown_90d",
 ]
 
 
