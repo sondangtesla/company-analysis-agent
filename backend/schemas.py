@@ -1,124 +1,70 @@
-"""Pydantic models: API inputs/outputs and the strict structured output of the agent."""
+"""Pydantic models: API inputs/outputs and the strict validation of every AI output (SPEC §5.6)."""
 from __future__ import annotations
 
 import re
-from typing import Any, Literal, Optional
+from datetime import date, datetime
+from typing import Any, Literal, Optional, Union
+from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+import config
 
 EvaluationPurpose = Literal["Strategic Partnership", "Minority Investment", "Joint Venture"]
 RiskLevel = Literal["LOW", "MEDIUM", "HIGH"]
-Recommendation = Literal["PROCEED", "PROCEED_WITH_CONDITIONS", "DO_NOT_PROCEED"]
+ModuleCode = Literal["L1", "L2", "L3"]
+ReviewType = Literal["candidate", "partner"]
+TriggerReason = Literal["new_candidate", "change_detected", "weak_fundamentals", "quarterly", "analyst_manual"]
+FinalDecision = Literal["PROCEED", "PROCEED_WITH_CONDITIONS", "DO_NOT_PROCEED",
+                        "CONTINUE", "CONTINUE_WITH_CONDITIONS", "TERMINATE"]
+
+CANDIDATE_RECOMMENDATIONS: tuple[str, ...] = ("PROCEED", "PROCEED_WITH_CONDITIONS", "DO_NOT_PROCEED")
+PARTNER_RECOMMENDATIONS: tuple[str, ...] = ("CONTINUE", "CONTINUE_WITH_CONDITIONS", "TERMINATE")
+RECOMMENDATIONS: dict[str, tuple[str, ...]] = {"candidate": CANDIDATE_RECOMMENDATIONS,
+                                                "partner": PARTNER_RECOMMENDATIONS}
 
 SUMMARY_MAX_CHARS = 1000
+HEADLINE_MAX_CHARS = 200
 _PURPOSES: tuple[str, ...] = ("Strategic Partnership", "Minority Investment", "Joint Venture")
-_MULTIPLIERS = {
-    "k": 1e3, "thousand": 1e3,
-    "m": 1e6, "mm": 1e6, "mn": 1e6, "million": 1e6,
-    "b": 1e9, "bn": 1e9, "billion": 1e9,
-}
+_DATE_ONLY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+class StrictModel(BaseModel):
+    """AI outputs: unknown fields are rejected so the model learns the exact shape on retry."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+def _blank_to_none(value: Any) -> Any:
+    if isinstance(value, str) and not value.strip():
+        return None
+    return value
+
+
+def normalize_url(url: str) -> str:
+    return str(url or "").strip().rstrip("/")
+
+
+def parse_published(value: Any) -> Optional[Union[datetime, date]]:
+    """'2026-11-02' -> date (time unknown); ISO timestamps -> datetime; empty -> None."""
+    value = _blank_to_none(value)
+    if value is None or isinstance(value, (datetime, date)):
+        return value
+    text = str(value).strip()
+    if _DATE_ONLY.match(text):
+        return date.fromisoformat(text)
+    try:
+        return datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ValueError(f"published_at '{value}' is not an ISO date (YYYY-MM-DD) or timestamp") from exc
 
 
 # ---------------------------------------------------------------------------
-# Shared helpers
+# System
 # ---------------------------------------------------------------------------
-def normalize_ticker(value: Any) -> str:
-    ticker = str(value or "").strip().upper()
-    if not re.fullmatch(r"[A-Z0-9][A-Z0-9.\-^=]{0,14}", ticker):
-        raise ValueError(f"Invalid ticker format: '{value}'. Use an exchange symbol such as WMT, TGT or NVDA.")
-    return ticker
-
-
-def parse_deal_value(value: Any) -> float:
-    """Accept 500000, "500000", "$500,000", "500k", "1.5M", "2 billion USD"."""
-    if isinstance(value, bool):
-        raise ValueError("deal_value must be a number")
-    if isinstance(value, (int, float)):
-        return float(value)
-    text = str(value or "").strip().lower()
-    text = text.replace(",", "").replace("$", "").replace("usd", "").strip()
-    match = re.fullmatch(r"(\d+(?:\.\d+)?)\s*([a-z]+)?", text)
-    if not match:
-        raise ValueError(f"Cannot parse deal_value '{value}'. Use a number such as 500000 or '$500,000'.")
-    number, suffix = float(match.group(1)), match.group(2)
-    if suffix:
-        if suffix not in _MULTIPLIERS:
-            raise ValueError(f"Unknown deal_value unit '{suffix}'")
-        number *= _MULTIPLIERS[suffix]
-    return number
-
-
-def _truncate_summary(text: str) -> str:
-    text = " ".join(text.split())
-    if len(text) <= SUMMARY_MAX_CHARS:
-        return text
-    return text[: SUMMARY_MAX_CHARS - 3].rstrip() + "..."
-
-
-def _enforce_conditions(recommendation: str, conditions: list[str]) -> list[str]:
-    cleaned = [c.strip() for c in conditions if c and c.strip()]
-    if recommendation == "PROCEED_WITH_CONDITIONS":
-        if not cleaned:
-            raise ValueError(
-                "recommended_conditions must contain at least one mitigation clause "
-                "when recommendation is PROCEED_WITH_CONDITIONS"
-            )
-        return cleaned
-    return []
-
-
-# ---------------------------------------------------------------------------
-# API inputs
-# ---------------------------------------------------------------------------
-class EvaluateRequest(BaseModel):
-    company_name: str = Field(..., min_length=1, max_length=200, examples=["Walmart Inc."])
-    ticker: str = Field(..., examples=["WMT"])
-    evaluation_purpose: EvaluationPurpose = Field(..., examples=["Strategic Partnership"])
-    deal_value: float = Field(
-        ..., gt=0, examples=[500000],
-        description="Deal value in USD. Accepts numbers or strings such as '$500,000' or '1.5M'.",
-    )
-
-    @field_validator("company_name", mode="before")
-    @classmethod
-    def _strip_name(cls, v: Any) -> str:
-        return str(v or "").strip()
-
-    @field_validator("ticker", mode="before")
-    @classmethod
-    def _validate_ticker(cls, v: Any) -> str:
-        return normalize_ticker(v)
-
-    @field_validator("evaluation_purpose", mode="before")
-    @classmethod
-    def _normalize_purpose(cls, v: Any) -> str:
-        key = str(v or "").strip().lower().replace("_", " ").replace("-", " ")
-        key = " ".join(key.split())
-        for purpose in _PURPOSES:
-            if purpose.lower() == key:
-                return purpose
-        return str(v)  # let the Literal validation produce the error message
-
-    @field_validator("deal_value", mode="before")
-    @classmethod
-    def _parse_deal(cls, v: Any) -> float:
-        return parse_deal_value(v)
-
-
-# ---------------------------------------------------------------------------
-# API outputs
-# ---------------------------------------------------------------------------
-class IngestResponse(BaseModel):
-    status: Literal["indexed", "skipped_duplicate"]
-    ticker: str
-    file_name: str
-    file_hash: str
-    chunk_count: int = Field(..., description="Number of chunks stored for this ticker after the operation")
-    parent_count: int = 0
-    page_count: int = 0
-    sections: dict[str, int] = Field(default_factory=dict, description="Chunk count per detected section")
-    replaced_chunks: int = Field(0, description="Chunks from the previous document version that were deleted")
-    message: str
+class ErrorResponse(BaseModel):
+    detail: Any
+    request_id: Optional[str] = None
 
 
 class HealthResponse(BaseModel):
@@ -126,99 +72,15 @@ class HealthResponse(BaseModel):
     database: bool
     market: str
     openai_configured: bool
-    tavily_configured: bool
-    llm_model: str
     embedding_model: str
-    chroma_persist_dir: str
-    indexed_chunks: int
+    n8n_webhook_configured: bool
+    webhook_secret_configured: bool
 
 
 # ---------------------------------------------------------------------------
-# Agent structured output
-# ---------------------------------------------------------------------------
-class AgentAssessment(BaseModel):
-    """Final due-diligence assessment. Every statement must be backed by the evidence gathered."""
-
-    risk_level: RiskLevel = Field(..., description="Overall counterparty risk level: LOW, MEDIUM or HIGH.")
-    risk_summary_reason: str = Field(
-        ...,
-        description=(
-            "Concise executive summary (plain text, under 900 characters) explaining the main reasons "
-            "for the risk level and recommendation. Suitable for a Notion row or Gmail approval email."
-        ),
-    )
-    risk_breakdown: list[str] = Field(
-        ...,
-        description=(
-            "4-8 evidence items. Each starts with a pillar tag: [Pillar 1 - Financials], "
-            "[Pillar 2 - Official Report], [Pillar 3 - News] or [Triangulation], and cites sources such as "
-            "'(Report p.23, Risk Factors)' or '(News: Reuters, 2026-11-02)'."
-        ),
-    )
-    recommendation: Recommendation = Field(
-        ..., description="PROCEED, PROCEED_WITH_CONDITIONS or DO_NOT_PROCEED."
-    )
-    recommended_conditions: list[str] = Field(
-        default_factory=list,
-        description=(
-            "Mandatory, specific contract/investment mitigation clauses when recommendation is "
-            "PROCEED_WITH_CONDITIONS (3-6 items, each tied to an identified risk). Empty list otherwise."
-        ),
-    )
-
-    @field_validator("risk_summary_reason")
-    @classmethod
-    def _limit_summary(cls, v: str) -> str:
-        return _truncate_summary(v)
-
-    @model_validator(mode="after")
-    def _check_conditions(self) -> "AgentAssessment":
-        self.recommended_conditions = _enforce_conditions(self.recommendation, self.recommended_conditions)
-        if not [item for item in self.risk_breakdown if item.strip()]:
-            raise ValueError("risk_breakdown must contain at least one evidence item")
-        return self
-
-
-class DueDiligenceReport(BaseModel):
-    """Validated report returned by POST /evaluate and consumed by n8n."""
-
-    company_name: str
-    ticker: str
-    risk_level: RiskLevel
-    risk_summary_reason: str = Field(..., max_length=SUMMARY_MAX_CHARS)
-    financial_metrics: dict[str, Any] = Field(
-        ..., description="Exact Pillar 1 output computed deterministically in Python (never produced by the LLM)."
-    )
-    risk_breakdown: list[str]
-    recommendation: Recommendation
-    recommended_conditions: list[str] = Field(default_factory=list)
-    evaluation_purpose: EvaluationPurpose
-    deal_value: float
-    generated_at: str
-    model: str
-    tools_used: list[str] = Field(default_factory=list, description="Agent tool calls, for auditability")
-
-    @field_validator("risk_summary_reason", mode="before")
-    @classmethod
-    def _limit_summary(cls, v: Any) -> str:
-        return _truncate_summary(str(v or ""))
-
-    @model_validator(mode="after")
-    def _check_conditions(self) -> "DueDiligenceReport":
-        self.recommended_conditions = _enforce_conditions(self.recommendation, self.recommended_conditions)
-        return self
-
-
-class ErrorResponse(BaseModel):
-    detail: str
-    request_id: Optional[str] = None
-
-
-# ---------------------------------------------------------------------------
-# Phase 1: watchlist, pipeline runs, health
+# Phase 1: watchlist, pipeline runs
 # ---------------------------------------------------------------------------
 RelationshipStatus = Literal["candidate", "active_partner"]
-ModuleCode = Literal["L1", "L2", "L3"]
 IntakeStatus = Literal["added", "updated", "invalid_ticker", "error"]
 
 
@@ -336,3 +198,365 @@ class PipelineRunStarted(BaseModel):
     run_id: str
     status: str
 
+
+# ---------------------------------------------------------------------------
+# Relationship assessment (D2.20-D2.22)
+# ---------------------------------------------------------------------------
+ConditionsMet = Literal["yes", "partial", "no", "n/a"]
+
+
+class RelationshipAssessmentRowIn(BaseModel):
+    """One row of the `relationship_assessment` sheet tab."""
+
+    ticker: str
+    period: str = Field(..., description="YYYYQn, e.g. 2026Q4")
+    payment_timeliness: int = Field(..., ge=1, le=5)
+    delivery_quality: int = Field(..., ge=1, le=5)
+    incident_count: int = Field(..., ge=0)
+    previous_conditions_met: ConditionsMet
+    notes: Optional[str] = None
+    assessor: str = Field(..., min_length=1, max_length=200)
+    sheet_row: Optional[int] = None
+
+    @field_validator("ticker", mode="before")
+    @classmethod
+    def _ticker(cls, v: Any) -> str:
+        return str(v or "").strip().upper()
+
+    @field_validator("period", mode="before")
+    @classmethod
+    def _period(cls, v: Any) -> str:
+        text = str(v or "").strip().upper().replace(" ", "").replace("-", "")
+        if not re.fullmatch(r"\d{4}Q[1-4]", text):
+            raise ValueError(f"period '{v}' must look like 2026Q4")
+        return text
+
+    @field_validator("previous_conditions_met", mode="before")
+    @classmethod
+    def _conditions(cls, v: Any) -> str:
+        text = str(v or "").strip().lower()
+        return {"na": "n/a", "n.a.": "n/a", "-": "n/a"}.get(text, text)
+
+    @field_validator("notes", "assessor", mode="before")
+    @classmethod
+    def _strip(cls, v: Any) -> Optional[str]:
+        text = str(v).strip() if v is not None else None
+        return text or None
+
+
+class RelationshipAssessmentRequest(BaseModel):
+    rows: list[dict[str, Any]] = Field(..., min_length=1, description="Raw sheet rows; each is validated separately")
+
+
+class RelationshipRowResult(BaseModel):
+    index: int
+    sheet_row: Optional[int] = None
+    ticker: Optional[str] = None
+    intake_status: Literal["added", "error"]
+    intake_message: str
+    assessment_id: Optional[int] = None
+    event_severity: Optional[RiskLevel] = None
+
+
+class RelationshipAssessmentResult(BaseModel):
+    results: list[RelationshipRowResult]
+    added: int
+    errors: int
+    events_opened: int
+
+
+# ---------------------------------------------------------------------------
+# Reviews: batch creation, status, failures (D2.1-D2.3, D2.9, D2.10)
+# ---------------------------------------------------------------------------
+class LlmUsageIn(StrictModel):
+    step: str = Field(..., min_length=1, description="e.g. web_research, document_analysis, synthesis")
+    provider: Literal["openai", "gemini"]
+    model: Optional[str] = None
+    input_tokens: int = Field(..., ge=0)
+    output_tokens: int = Field(0, ge=0)
+
+
+class ReviewItemIn(BaseModel):
+    ticker: str
+    modules: list[ModuleCode] = Field(..., min_length=1)
+
+    @field_validator("ticker", mode="before")
+    @classmethod
+    def _ticker(cls, v: Any) -> str:
+        return str(v or "").strip().upper()
+
+    @field_validator("modules", mode="before")
+    @classmethod
+    def _modules(cls, v: Any) -> list[str]:
+        return parse_modules(v) or []
+
+
+class ReviewCreateIn(BaseModel):
+    items: list[ReviewItemIn] = Field(..., min_length=1)
+
+
+class BatchStatusIn(BaseModel):
+    status: Literal["collecting_evidence", "running", "failed"]
+    n8n_execution_id: Optional[str] = None
+    error_message: Optional[str] = Field(None, max_length=4000)
+
+
+class FailureIn(BaseModel):
+    error_message: str = Field(..., min_length=1, max_length=4000)
+    step: Optional[str] = Field(None, description="e.g. web_research, document_analysis, synthesis")
+    attempts: Optional[int] = Field(None, ge=0)
+    llm_usage: Optional[list[LlmUsageIn]] = None
+
+
+# ---------------------------------------------------------------------------
+# L2 web research output (SPEC §5.2, §5.3, D2.15)
+# ---------------------------------------------------------------------------
+class ArticleIn(StrictModel):
+    url: str
+    title: str = Field(..., min_length=1)
+    source: Optional[str] = None
+    published_at: Optional[Union[datetime, date]] = None
+    content: Optional[str] = None
+    relevance: float = Field(..., ge=0, le=1)
+    relevance_reason: Optional[str] = None
+    query: Optional[str] = None
+
+    @field_validator("url")
+    @classmethod
+    def _url(cls, v: str) -> str:
+        v = str(v).strip()
+        if not re.match(r"^https?://\S+$", v):
+            raise ValueError(f"url '{v}' must be an http(s) URL")
+        return v
+
+    @field_validator("published_at", mode="before")
+    @classmethod
+    def _published(cls, v: Any) -> Any:
+        return parse_published(v)
+
+    @field_validator("source", "content", "relevance_reason", "query", mode="before")
+    @classmethod
+    def _blank(cls, v: Any) -> Any:
+        return _blank_to_none(v)
+
+
+class L2Insight(StrictModel):
+    finding: str = Field(..., min_length=1)
+    why_it_matters: str = Field(..., min_length=1, description="Why it matters for the relationship")
+    source_url: str = Field(..., min_length=1)
+    published_at: Optional[date] = None
+
+    @field_validator("published_at", mode="before")
+    @classmethod
+    def _published(cls, v: Any) -> Any:
+        parsed = parse_published(v)
+        return parsed.date() if isinstance(parsed, datetime) else parsed
+
+
+class WebResearchOut(StrictModel):
+    articles: list[ArticleIn] = Field(..., min_length=1)
+    insights: list[L2Insight]
+    main_themes: list[str] = Field(..., min_length=1)
+    overall_tone: str = Field(..., min_length=1, max_length=300, description="One line")
+    price_news_correlation: Optional[str] = None
+    llm_usage: Optional[list[LlmUsageIn]] = None
+
+    @model_validator(mode="after")
+    def _check(self) -> "WebResearchOut":
+        errors: list[str] = []
+        seen: dict[str, ArticleIn] = {}
+        for article in self.articles:
+            seen.setdefault(normalize_url(article.url), article)
+        self.articles = list(seen.values())
+        if not config.L2_MIN_INSIGHTS <= len(self.insights) <= config.L2_MAX_INSIGHTS:
+            errors.append(f"insights must contain {config.L2_MIN_INSIGHTS}-{config.L2_MAX_INSIGHTS} items, got {len(self.insights)}")
+        for i, insight in enumerate(self.insights):
+            article = seen.get(normalize_url(insight.source_url))
+            if article is None:
+                errors.append(f"insights[{i}].source_url '{insight.source_url}' is not in the articles list")
+            elif article.relevance < config.L2_MIN_RELEVANCE:
+                errors.append(f"insights[{i}].source_url '{insight.source_url}' has relevance {article.relevance} "
+                              f"(below {config.L2_MIN_RELEVANCE}); articles below the threshold cannot support insights")
+        if errors:
+            raise ValueError("; ".join(errors))
+        return self
+
+
+# ---------------------------------------------------------------------------
+# L3 document analysis output (SPEC §5.2, §5.4)
+# ---------------------------------------------------------------------------
+def _page_rule(not_found: bool, page_number: Optional[int], what: str) -> None:
+    if not_found and page_number is not None:
+        raise ValueError(f"{what}: page_number must be empty when not_found is true")
+    if not not_found and page_number is None:
+        raise ValueError(f"{what}: page_number is required (or set not_found to true)")
+
+
+class L3Finding(StrictModel):
+    finding: str = Field(..., min_length=1)
+    why_it_matters: Optional[str] = None
+    page_number: Optional[int] = Field(None, ge=1)
+    section: Optional[str] = None
+    not_found: bool = False
+
+    @model_validator(mode="after")
+    def _pages(self) -> "L3Finding":
+        _page_rule(self.not_found, self.page_number, "finding")
+        return self
+
+
+class FigureCheckIn(StrictModel):
+    metric: Literal["revenue", "net_income", "total_assets"]
+    report_value: Optional[float] = Field(None, description="Full IDR amount as stated in the report")
+    page_number: Optional[int] = Field(None, ge=1)
+    not_found: bool = False
+
+    @model_validator(mode="after")
+    def _pages(self) -> "FigureCheckIn":
+        _page_rule(self.not_found, self.page_number, f"figure_checks[{self.metric}]")
+        if not self.not_found and self.report_value is None:
+            raise ValueError(f"figure_checks[{self.metric}]: report_value is required (or set not_found to true)")
+        return self
+
+
+class AuditorOpinionIn(StrictModel):
+    opinion: Literal["unqualified", "unqualified_with_emphasis", "qualified", "adverse", "disclaimer", "not_found"]
+    auditor: Optional[str] = None
+    page_number: Optional[int] = Field(None, ge=1)
+
+    @model_validator(mode="after")
+    def _pages(self) -> "AuditorOpinionIn":
+        _page_rule(self.opinion == "not_found", self.page_number, "auditor_opinion")
+        return self
+
+
+class GoingConcernIn(StrictModel):
+    doubt: Literal["yes", "no", "not_found"]
+    detail: Optional[str] = None
+    page_number: Optional[int] = Field(None, ge=1)
+
+    @model_validator(mode="after")
+    def _pages(self) -> "GoingConcernIn":
+        if self.doubt == "yes" and self.page_number is None:
+            raise ValueError("going_concern: page_number is required when doubt is 'yes'")
+        if self.doubt == "not_found" and self.page_number is not None:
+            raise ValueError("going_concern: page_number must be empty when doubt is 'not_found'")
+        return self
+
+
+class DocumentAnalysisOut(StrictModel):
+    fiscal_year: int = Field(..., ge=2000, le=2100)
+    disclosed_risks: list[L3Finding] = Field(..., min_length=1, description="(a)")
+    narrative_vs_numbers: list[L3Finding] = Field(..., min_length=1, description="(b)")
+    new_insights: list[L3Finding] = Field(..., min_length=1, description="(c)")
+    figure_checks: list[FigureCheckIn] = Field(..., min_length=3, max_length=3)
+    auditor_opinion: AuditorOpinionIn
+    going_concern: GoingConcernIn
+    notebook_url: Optional[str] = None
+    report_file_name: Optional[str] = None
+    llm_usage: Optional[list[LlmUsageIn]] = None
+
+    @field_validator("notebook_url", "report_file_name", mode="before")
+    @classmethod
+    def _blank(cls, v: Any) -> Any:
+        return _blank_to_none(v)
+
+    @model_validator(mode="after")
+    def _metrics(self) -> "DocumentAnalysisOut":
+        metrics = sorted(f.metric for f in self.figure_checks)
+        if metrics != ["net_income", "revenue", "total_assets"]:
+            raise ValueError("figure_checks must contain revenue, net_income and total_assets exactly once")
+        return self
+
+
+# ---------------------------------------------------------------------------
+# Final assessment (SPEC §5.6)
+# ---------------------------------------------------------------------------
+class AssessmentOut(StrictModel):
+    ticker: str
+    review_type: ReviewType
+    modules: list[ModuleCode] = Field(..., min_length=1)
+    trigger_reason: TriggerReason
+    risk_level: RiskLevel
+    headline: str = Field(..., min_length=1, max_length=HEADLINE_MAX_CHARS)
+    risk_summary_reason: str = Field(..., min_length=1, max_length=SUMMARY_MAX_CHARS - 1)
+    key_changes: list[str] = Field(default_factory=list)
+    quant_analysis: Optional[str] = None
+    relationship_assessment: Optional[str] = Field(
+        None, description="Partner reviews: section on the internal relationship assessment (D2.23)")
+    recommendation: str
+    recommended_conditions: list[str] = Field(default_factory=list)
+    llm_usage: Optional[list[LlmUsageIn]] = None
+
+    @field_validator("ticker", mode="before")
+    @classmethod
+    def _ticker(cls, v: Any) -> str:
+        return str(v or "").strip().upper()
+
+    @field_validator("modules", mode="before")
+    @classmethod
+    def _modules(cls, v: Any) -> list[str]:
+        return parse_modules(v) or []
+
+    @field_validator("quant_analysis", "relationship_assessment", mode="before")
+    @classmethod
+    def _blank(cls, v: Any) -> Any:
+        return _blank_to_none(v)
+
+    @model_validator(mode="after")
+    def _check(self) -> "AssessmentOut":
+        allowed = RECOMMENDATIONS[self.review_type]
+        if self.recommendation not in allowed:
+            raise ValueError(f"recommendation for a {self.review_type} review must be one of {', '.join(allowed)}; "
+                             f"got '{self.recommendation}'")
+        conditions = [c.strip() for c in self.recommended_conditions if c and c.strip()]
+        if self.recommendation.endswith("_WITH_CONDITIONS"):
+            if not conditions:
+                raise ValueError(f"recommended_conditions must contain at least one item when recommendation "
+                                 f"is {self.recommendation}")
+            self.recommended_conditions = conditions
+        else:
+            self.recommended_conditions = []
+        if "L1" in self.modules and not self.quant_analysis:
+            raise ValueError("quant_analysis is required when L1 is selected")
+        if self.review_type == "partner" and not self.relationship_assessment:
+            raise ValueError("relationship_assessment is required for partner reviews "
+                             "(state that no internal assessment is available when there is none)")
+        self.key_changes = [k.strip() for k in self.key_changes if k and k.strip()]
+        return self
+
+
+# ---------------------------------------------------------------------------
+# Decisions (D2.4, D2.11, D2.12)
+# ---------------------------------------------------------------------------
+class DecisionIn(BaseModel):
+    review_id: Optional[UUID] = None
+    ticker: Optional[str] = None
+    final_decision: FinalDecision
+    decision_notes: Optional[str] = Field(None, max_length=4000)
+
+    @field_validator("ticker", "decision_notes", mode="before")
+    @classmethod
+    def _blank(cls, v: Any) -> Any:
+        return _blank_to_none(v)
+
+    @field_validator("final_decision", mode="before")
+    @classmethod
+    def _upper(cls, v: Any) -> str:
+        return str(v or "").strip().upper()
+
+    @model_validator(mode="after")
+    def _target(self) -> "DecisionIn":
+        if self.review_id is None and not self.ticker:
+            raise ValueError("each decision needs a review_id or a ticker")
+        return self
+
+
+class DecisionsIn(BaseModel):
+    decided_by: Optional[str] = Field(None, max_length=320)
+    decisions: list[DecisionIn] = Field(..., min_length=1)
+
+    @field_validator("decided_by", mode="before")
+    @classmethod
+    def _blank(cls, v: Any) -> Any:
+        return _blank_to_none(v)

@@ -5,6 +5,7 @@ from typing import Any, Optional
 
 import config
 import db
+import relationship
 
 
 def company_detail(ticker: str) -> Optional[dict[str, Any]]:
@@ -45,6 +46,13 @@ def company_detail(ticker: str) -> Optional[dict[str, Any]]:
                from silver.data_quality_issues where ticker = %s order by created_at desc limit 200""",
             (ticker,),
         ).fetchall()
+        assessments = relationship.history(conn, ticker)
+        reviews = conn.execute(
+            """select i.review_id, i.batch_id, i.created_at, i.review_type, i.modules, i.trigger_reason, i.status,
+                      i.ai_risk_level, i.ai_recommendation, i.final_decision, i.decided_at
+               from review.items i where i.ticker = %s order by i.created_at desc""",
+            (ticker,),
+        ).fetchall()
         suggestion = conn.execute(
             "select suggested_modules, trigger_reason, events from gold.v_review_suggestions where ticker = %s",
             (ticker,),
@@ -66,4 +74,6 @@ def company_detail(ticker: str) -> Optional[dict[str, Any]]:
         "events": events,
         "data_quality_issues": issues,
         "suggestion": suggestion,
+        "relationship_assessments": assessments,
+        "reviews": reviews,
     }

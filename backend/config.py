@@ -148,29 +148,50 @@ CALC_VERSION_MKT: str = "mkt-v2"          # v2: beta and relative signals (D1.22
 CALC_VERSION_SCORE: str = "score-v1"
 
 # ---------------------------------------------------------------------------
-# OpenAI, news, legacy settings (old code is removed in Phase 2)
+# OpenAI (insight embeddings only; the agents run in n8n)
 # ---------------------------------------------------------------------------
 OPENAI_API_KEY: str = _env("OPENAI_API_KEY")
-OPENAI_MODEL: str = _env("OPENAI_MODEL", "gpt-4.1-mini")
 OPENAI_EMBEDDING_MODEL: str = _env("OPENAI_EMBEDDING_MODEL", "text-embedding-3-small")
-OPENAI_TEMPERATURE: Optional[float] = _optional_float(os.getenv("OPENAI_TEMPERATURE", "0"))
 OPENAI_TIMEOUT: float = float(_env("OPENAI_TIMEOUT", "90"))
+EMBEDDING_DIMENSIONS: int = 1536
 
-TAVILY_API_KEY: str = _env("TAVILY_API_KEY")
-NEWS_LOOKBACK_DAYS: int = int(_env("NEWS_LOOKBACK_DAYS", "60"))
+# ---------------------------------------------------------------------------
+# n8n hand-off, digest and security (D2.1, D2.7, D2.8, D2.13)
+# ---------------------------------------------------------------------------
+N8N_REVIEW_WEBHOOK_URL: str = _env("N8N_REVIEW_WEBHOOK_URL")
+N8N_WEBHOOK_TIMEOUT: float = float(_env("N8N_WEBHOOK_TIMEOUT", "10"))
+WEBHOOK_SHARED_SECRET: str = _env("WEBHOOK_SHARED_SECRET")
+WEBHOOK_SECRET_HEADER: str = "X-Webhook-Secret"
+DIGEST_RECIPIENT: str = _env("DIGEST_RECIPIENT")
+DASHBOARD_BASE_URL: str = _env("DASHBOARD_BASE_URL", "http://localhost:3000").rstrip("/")
 
-CHROMA_PERSIST_DIR: Path = _resolve_path(_env("CHROMA_PERSIST_DIR", "./chroma_db"))
-CHROMA_COLLECTION: str = _env("CHROMA_COLLECTION", "financial_reports")
+# ---------------------------------------------------------------------------
+# LLM prices in USD per one million tokens (D2.9); empty -> cost not computed
+# ---------------------------------------------------------------------------
+LLM_PRICE_INPUT_PER_1M: Optional[float] = _optional_float(os.getenv("LLM_PRICE_INPUT_PER_1M"))
+LLM_PRICE_OUTPUT_PER_1M: Optional[float] = _optional_float(os.getenv("LLM_PRICE_OUTPUT_PER_1M"))
+GEMINI_PRICE_INPUT_PER_1M: Optional[float] = _optional_float(os.getenv("GEMINI_PRICE_INPUT_PER_1M"))
+GEMINI_PRICE_OUTPUT_PER_1M: Optional[float] = _optional_float(os.getenv("GEMINI_PRICE_OUTPUT_PER_1M"))
+EMBEDDING_PRICE_PER_1M: Optional[float] = _optional_float(os.getenv("EMBEDDING_PRICE_PER_1M"))
 
-AGENT_MAX_ITERATIONS: int = int(_env("AGENT_MAX_ITERATIONS", "8"))
+# ---------------------------------------------------------------------------
+# Review rules (D2.5, D2.15, D2.16, D2.21)
+# ---------------------------------------------------------------------------
+QUARTERLY_REVIEW_DAYS: int = 90
+L2_MIN_INSIGHTS: int = 3
+L2_MAX_INSIGHTS: int = 10
+L2_MIN_RELEVANCE: float = 0.5
+PAST_INSIGHTS_TOP_K: int = 5
+RELATIONSHIP_POOR_SCORE_MAX: int = 2       # payment timeliness / delivery quality at or below -> MEDIUM
+RELATIONSHIP_INCIDENTS_MIN: int = 3        # incident count at or above -> MEDIUM
+FIGURE_MATCH_TOLERANCE: float = 0.01       # L3 report figure vs yfinance: |difference| <= 1% counts as a match
 
+# ---------------------------------------------------------------------------
+# API
+# ---------------------------------------------------------------------------
 CORS_ORIGINS: list[str] = [o.strip() for o in os.getenv("CORS_ORIGINS", "*").split(",") if o.strip()]
 LOG_LEVEL: str = _env("LOG_LEVEL", "INFO").upper()
 
 
 def openai_configured() -> bool:
     return bool(OPENAI_API_KEY)
-
-
-def tavily_configured() -> bool:
-    return bool(TAVILY_API_KEY)

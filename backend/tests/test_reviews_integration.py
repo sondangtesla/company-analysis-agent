@@ -1,0 +1,508 @@
+"""Phase 2 integration tests against the Neon test branch: n8n replaced by test calls (acceptance 2-4)."""
+from __future__ import annotations
+
+import asyncio
+import hashlib
+from datetime import date, datetime, timedelta, timezone
+
+import pytest
+from fastapi.testclient import TestClient
+
+import config
+import db
+import insights
+import main
+import reviews
+import watchlist
+from pipeline import prices
+
+pytestmark = pytest.mark.integration
+
+SECRET = "integration-secret"
+H = {"X-Webhook-Secret": SECRET}
+
+
+# ---------------------------------------------------------------------------
+# Fixtures and helpers
+# ---------------------------------------------------------------------------
+def fake_embed(texts):
+    vectors = []
+    for text in texts:
+        digest = hashlib.sha256(text.encode()).digest()
+        vector = [0.01] * config.EMBEDDING_DIMENSIONS
+        for i in range(8):
+            vector[digest[i] * 6 % config.EMBEDDING_DIMENSIONS] = 1.0
+        vectors.append(vector)
+    return vectors, 10 * len(texts)
+
+
+@pytest.fixture()
+def api(clean_db, monkeypatch):
+    monkeypatch.setattr(config, "WEBHOOK_SHARED_SECRET", SECRET)
+    monkeypatch.setattr(config, "N8N_REVIEW_WEBHOOK_URL", "")
+    monkeypatch.setattr(config, "DIGEST_RECIPIENT", "analyst@example.com")
+    monkeypatch.setattr(insights, "embed", fake_embed)
+    return TestClient(main.app)          # no context manager: the lifespan (main DB pool) is not started
+
+
+def add(ticker, status="active_partner", report=None, purpose="Strategic Partnership"):
+    row = {"ticker": ticker, "company_name": f"PT {ticker} Tbk", "relationship_status": status,
+           "evaluation_purpose": purpose, "deal_value": 10_000_000_000, "report_location": report}
+    assert watchlist.upsert_rows([row], price_check=lambda s: True)[0].intake_status in ("added", "updated")
+
+
+def seed_prices(tickers, start=date(2026, 11, 2), end=date(2026, 12, 4), beta=1.2):
+    sessions = prices.sessions_between(start, end)
+    with db.transaction() as conn:
+        fetch = conn.execute(
+            """insert into bronze.price_fetches (tickers, start_date, end_date, status)
+               values (%s, %s, %s, 'success') returning fetch_id""", (tickers, start, end)).fetchone()["fetch_id"]
+        for t in tickers + [config.MARKET_BENCHMARK]:
+            step = 0.002 if t == config.MARKET_BENCHMARK else 0.01
+            for i, d in enumerate(sessions):
+                px = 1000 * (1 + step * i)
+                conn.execute("""insert into silver.price_history (ticker, trade_date, close, adj_close, source_fetch_id)
+                                values (%s, %s, %s, %s, %s)""", (t, d, px, px, fetch))
+        for t in tickers:
+            for d in sessions:
+                conn.execute("""insert into gold.market_signals (ticker, as_of_date, close, flags, calc_version, beta_1y)
+                                values (%s, %s, 1000, '[]', 'mkt-v2', %s)""", (t, d, beta))
+            conn.execute("""insert into gold.quant_scores (ticker, as_of_date, profile, total_score, band, data_coverage,
+                                reliable, inputs, calc_version)
+                            values (%s, %s, 'partner', 35.0, 'weak', 1, true, '{}', 'score-v1')""", (t, end))
+
+
+def seed_statements(ticker, year=2025, revenue=1.5e13, net_income=-1.2e12, total_assets=8.0e13):
+    with db.transaction() as conn:
+        fetch = conn.execute(
+            """insert into bronze.statement_fetches (ticker, status, yfinance_version) values (%s, 'success', 'test')
+               returning fetch_id""", (ticker,)).fetchone()["fetch_id"]
+        for statement, label, key, value in (("income_statement", "Total Revenue", "total_revenue", revenue),
+                                             ("income_statement", "Net Income", "net_income", net_income),
+                                             ("balance_sheet", "Total Assets", "total_assets", total_assets)):
+            conn.execute("""insert into silver.financial_line_items (ticker, statement, frequency, period_end,
+                                line_item, line_item_key, value, source_fetch_id)
+                            values (%s, %s, 'annual', %s, %s, %s, %s, %s)""",
+                         (ticker, statement, date(year, 12, 31), label, key, value, fetch))
+
+
+def open_event(ticker, severity="HIGH"):
+    with db.transaction() as conn:
+        return conn.execute("""insert into gold.risk_change_events (ticker, event_type, severity)
+                               values (%s, 'new_high_financial_flag', %s) returning id""",
+                            (ticker, severity)).fetchone()["id"]
+
+
+def event(event_id):
+    with db.connection() as conn:
+        return conn.execute("select * from gold.risk_change_events where id = %s", (event_id,)).fetchone()
+
+
+def web_payload(urls=("https://news.example.com/excl-1", "https://news.example.com/excl-2"),
+                dates=("2026-11-16", "2026-11-18T17:00:00+07:00")):
+    articles = [{"url": u, "title": f"Artikel {i}", "source": "Kontan", "published_at": d, "relevance": 0.9,
+                 "query": "ticker news"} for i, (u, d) in enumerate(zip(urls, dates))]
+    articles.append({"url": "https://news.example.com/undated", "title": "Tanpa tanggal", "relevance": 0.7})
+    articles.append({"url": "https://news.example.com/other", "title": "Perusahaan lain", "relevance": 0.1})
+    insights_ = [{"finding": f"Temuan {i}", "why_it_matters": "Penting untuk kerja sama", "source_url": a["url"]}
+                 for i, a in enumerate(articles[:3])]
+    return {"articles": articles, "insights": insights_, "main_themes": ["Utang"], "overall_tone": "Negatif",
+            "llm_usage": [{"step": "web_research", "provider": "openai", "model": "gpt-4.1-mini",
+                           "input_tokens": 1000, "output_tokens": 200}]}
+
+
+def document_payload():
+    return {"fiscal_year": 2025,
+            "disclosed_risks": [{"finding": "Risiko utang valas", "why_it_matters": "Beban bunga", "page_number": 45}],
+            "narrative_vs_numbers": [{"finding": "Klaim pertumbuhan tidak terlihat", "page_number": 12}],
+            "new_insights": [{"finding": "Pemegang saham pengendali berubah", "why_it_matters": "Strategi",
+                              "page_number": 7}],
+            "figure_checks": [{"metric": "revenue", "report_value": 1.5e13, "page_number": 80},
+                              {"metric": "net_income", "report_value": -1.0e12, "page_number": 81},
+                              {"metric": "total_assets", "not_found": True}],
+            "auditor_opinion": {"opinion": "unqualified", "auditor": "KAP X", "page_number": 70},
+            "going_concern": {"doubt": "no"}, "notebook_url": "https://notebooklm.google.com/notebook/abc",
+            "report_file_name": "EXCL_AR_2025.pdf"}
+
+
+def assessment_payload(item, recommendation, risk="HIGH", conditions=None):
+    body = {"ticker": item["ticker"].split(".")[0], "review_type": item["review_type"], "modules": item["modules"],
+            "trigger_reason": item["trigger_reason"], "risk_level": risk, "headline": f"Headline {item['ticker']}",
+            "risk_summary_reason": "Ringkasan risiko.", "key_changes": ["Perubahan 1"],
+            "quant_analysis": "Analisis kuantitatif." if "L1" in item["modules"] else None,
+            "recommendation": recommendation, "recommended_conditions": conditions or []}
+    if item["review_type"] == "partner":
+        body["relationship_assessment"] = "Belum ada penilaian internal."
+    return body
+
+
+def create(api, items):
+    response = api.post("/reviews", json={"items": items})
+    assert response.status_code == 201, response.text
+    body = response.json()
+    return body, {i["ticker"]: i for i in body["items"]}
+
+
+# ---------------------------------------------------------------------------
+# Relationship assessment (step 2.4b)
+# ---------------------------------------------------------------------------
+def test_relationship_assessments(api):
+    for t in ("EXCL", "JSMR", "TLKM"):
+        add(t)
+    add("AKRA", status="candidate")
+    rows = [
+        {"ticker": "EXCL", "period": "2026Q4", "payment_timeliness": 2, "delivery_quality": 3, "incident_count": 3,
+         "previous_conditions_met": "no", "assessor": "Tim", "sheet_row": 2},
+        {"ticker": "JSMR", "period": "2026Q4", "payment_timeliness": 3, "delivery_quality": 2, "incident_count": 1,
+         "previous_conditions_met": "partial", "assessor": "Tim", "sheet_row": 3},
+        {"ticker": "TLKM", "period": "2026Q4", "payment_timeliness": 5, "delivery_quality": 4, "incident_count": 0,
+         "previous_conditions_met": "yes", "assessor": "Tim", "sheet_row": 4},
+        {"ticker": "AKRA", "period": "2026Q4", "payment_timeliness": 1, "delivery_quality": 1, "incident_count": 0,
+         "previous_conditions_met": "n/a", "assessor": "Tim", "sheet_row": 5},
+        {"ticker": "ZZZZ", "period": "2026Q4", "payment_timeliness": 1, "delivery_quality": 1, "incident_count": 0,
+         "previous_conditions_met": "n/a", "assessor": "Tim", "sheet_row": 6},
+        {"ticker": "TLKM", "period": "Q4", "assessor": "Tim", "sheet_row": 7},
+    ]
+    assert api.post("/relationship-assessments", json={"rows": rows}).status_code == 401
+    body = api.post("/relationship-assessments", json={"rows": rows}, headers=H).json()
+    assert [r["intake_status"] for r in body["results"]] == ["added", "added", "added", "error", "error", "error"]
+    assert [r["event_severity"] for r in body["results"][:3]] == ["HIGH", "MEDIUM", None]
+    assert "only active partners" in body["results"][3]["intake_message"]
+    assert (body["added"], body["errors"], body["events_opened"]) == (3, 3, 2)
+
+    with db.connection() as conn:
+        events = conn.execute("select ticker, event_type, severity, current from gold.risk_change_events "
+                              "order by ticker").fetchall()
+        view = {r["ticker"]: r for r in conn.execute("select * from gold.v_review_suggestions")}
+    assert [(e["ticker"], e["severity"]) for e in events] == [("EXCL.JK", "HIGH"), ("JSMR.JK", "MEDIUM")]
+    assert events[0]["current"]["reasons"] == ["previous_conditions_not_met", "poor_payment_timeliness",
+                                               "many_incidents"]
+    assert (view["EXCL.JK"]["suggested_modules"], view["EXCL.JK"]["trigger_reason"]) == \
+        (["L1", "L2", "L3"], "change_detected")
+    assert view["JSMR.JK"]["suggested_modules"] == ["L1", "L2"]
+    assert view["TLKM.JK"]["suggested_modules"] is None
+
+    # append-only: a second row keeps the history; the newest wins
+    api.post("/relationship-assessments", headers=H, json={"rows": [{**rows[2], "payment_timeliness": 4}]})
+    company = api.get("/companies/TLKM").json()
+    assert [a["payment_timeliness"] for a in company["relationship_assessments"]] == [4, 5]
+    import relationship
+    latest = relationship.latest_and_previous("TLKM.JK")
+    assert latest["latest"]["payment_timeliness"] == 4 and latest["previous"]["payment_timeliness"] == 5
+    assert relationship.latest_and_previous("AKRA.JK") is None
+
+
+# ---------------------------------------------------------------------------
+# Batch creation and hand-off (step 2.4)
+# ---------------------------------------------------------------------------
+def test_batch_creation_rules_and_dispatch(api, monkeypatch):
+    add("EXCL")
+    add("AKRA", status="candidate")
+    add("TERM")
+    with db.transaction() as conn:
+        conn.execute("update ops.watchlist set relationship_status = 'terminated' where ticker = 'TERM.JK'")
+    event_id = open_event("EXCL.JK")
+
+    assert api.post("/reviews", json={"items": [{"ticker": "TERM", "modules": ["L1"]}]}).status_code == 422
+    assert api.post("/reviews", json={"items": [{"ticker": "NOPE", "modules": ["L1"]}]}).status_code == 422
+    assert api.post("/reviews", json={"items": [{"ticker": "EXCL", "modules": ["L1"]},
+                                                {"ticker": "excl", "modules": ["L2"]}]}).status_code == 422
+    assert api.post("/reviews", json={"items": [{"ticker": "EXCL", "modules": []}]}).status_code == 422
+
+    body, items = create(api, [{"ticker": "EXCL", "modules": "L1,L2"}, {"ticker": "AKRA", "modules": ["L1"]}])
+    assert body["dispatched"] is False and "N8N_REVIEW_WEBHOOK_URL" in body["warning"]
+    assert (items["EXCL.JK"]["review_type"], items["EXCL.JK"]["trigger_reason"]) == ("partner", "change_detected")
+    assert (items["AKRA.JK"]["review_type"], items["AKRA.JK"]["trigger_reason"]) == ("candidate", "new_candidate")
+    assert items["AKRA.JK"]["suggested_modules"] == ["L1", "L2", "L3"]
+    assert event(event_id)["status"] == "in_review"
+    assert str(event(event_id)["review_id"]) == str(items["EXCL.JK"]["review_id"])
+
+    conflict = api.post("/reviews", json={"items": [{"ticker": "EXCL", "modules": ["L1"]}]})
+    assert conflict.status_code == 409 and conflict.json()["tickers"] == ["EXCL.JK"]
+
+    batch = api.get(f"/reviews/{body['batch_id']}").json()
+    assert batch["status"] == "queued" and "N8N_REVIEW_WEBHOOK_URL" in batch["error_message"]
+    assert batch["digest"] is None and batch["items"][0]["report_url"].startswith("http://localhost:3000/reports/")
+
+    calls = []
+
+    class FakeResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"executionId": "42"}
+
+    def fake_post(url, json, headers, timeout):
+        calls.append((url, json, headers))
+        return FakeResponse()
+
+    monkeypatch.setattr(config, "N8N_REVIEW_WEBHOOK_URL", "http://n8n:5678/webhook/review")
+    monkeypatch.setattr(reviews.httpx, "post", fake_post)
+    redo = api.post(f"/reviews/{body['batch_id']}/dispatch").json()
+    assert redo["dispatched"] is True
+    assert calls == [("http://n8n:5678/webhook/review", {"batch_id": body["batch_id"]}, H)]
+    batch = api.get(f"/reviews/{body['batch_id']}").json()
+    assert batch["error_message"] is None and batch["n8n_execution_id"] == "42"
+
+    assert api.post(f"/reviews/{body['batch_id']}/status", headers=H,
+                    json={"status": "running"}).json()["status"] == "running"
+    assert api.post(f"/reviews/{body['batch_id']}/status", headers=H,
+                    json={"status": "collecting_evidence"}).json()["changed"] is False
+    assert api.post(f"/reviews/{body['batch_id']}/dispatch").status_code == 409
+
+
+def test_failed_batch_reopens_events(api):
+    add("EXCL")
+    event_id = open_event("EXCL.JK")
+    body, _ = create(api, [{"ticker": "EXCL", "modules": ["L1"]}])
+    result = api.post(f"/reviews/{body['batch_id']}/status", headers=H,
+                      json={"status": "failed", "error_message": "WF-C crashed"})
+    assert result.json()["status"] == "failed"
+    assert event(event_id)["status"] == "open"
+    assert api.get(f"/reviews/{body['batch_id']}").json()["items"][0]["status"] == "failed"
+    assert api.post(f"/reviews/{body['batch_id']}/status", headers=H, json={"status": "running"}).status_code == 409
+    create(api, [{"ticker": "EXCL", "modules": ["L1"]}])        # reviewable again
+
+
+# ---------------------------------------------------------------------------
+# Full review: modules, assessment, failure, digest, decisions (steps 2.5-2.10)
+# ---------------------------------------------------------------------------
+def test_full_review_flow(api):
+    add("EXCL", report="https://drive.google.com/file/d/excl")
+    add("AKRA", status="candidate")
+    add("WIKA", status="candidate")
+    seed_prices(["EXCL.JK", "AKRA.JK"])
+    seed_statements("EXCL.JK")
+    excl_event = open_event("EXCL.JK")
+    wika_event = open_event("WIKA.JK")
+
+    body, items = create(api, [{"ticker": "EXCL", "modules": ["L1", "L2", "L3"]},
+                               {"ticker": "AKRA", "modules": ["L1", "L2"]},
+                               {"ticker": "WIKA", "modules": ["L1"]}])
+    batch_id = body["batch_id"]
+    excl, akra, wika = items["EXCL.JK"], items["AKRA.JK"], items["WIKA.JK"]
+
+    # module guard rails
+    assert api.post(f"/reviews/items/{wika['review_id']}/web-research", headers=H,
+                    json=web_payload()).status_code == 409                     # L2 not selected
+    assert api.post(f"/reviews/items/{excl['review_id']}/assessment", headers=H,
+                    json=assessment_payload(excl, "CONTINUE")).status_code == 409   # L2/L3 outputs missing
+    assert api.post(f"/reviews/items/{excl['review_id']}/web-research", json=web_payload()).status_code == 401
+
+    # L2 with the event study
+    l2 = api.post(f"/reviews/items/{excl['review_id']}/web-research", headers=H, json=web_payload())
+    assert l2.status_code == 200, l2.text
+    l2 = l2.json()
+    assert (l2["insights_stored"], l2["articles_stored"], l2["articles_excluded"]) == (3, 4, 1)
+    study = {a["url"]: a for a in l2["event_study"]}
+    first = study["https://news.example.com/excl-1"]                 # Monday 16 Nov
+    assert (first["base_date"], first["event_date"]) == ("2026-11-13", "2026-11-16")
+    assert first["return_t1"] == pytest.approx((1 + 0.01 * 11) / (1 + 0.01 * 9) - 1, abs=1e-6)
+    bench_t1 = (1 + 0.002 * 11) / (1 + 0.002 * 9) - 1
+    assert first["abnormal_return_t1"] == pytest.approx(first["return_t1"] - 1.2 * bench_t1, abs=1e-6)
+    assert first["beta_used"] == pytest.approx(1.2)
+    after_close = study["https://news.example.com/excl-2"]          # Wed 18 Nov 17:00 WIB -> t0 = Thu 19 Nov
+    assert after_close["event_date"] == "2026-11-19"
+    undated = study["https://news.example.com/undated"]
+    assert undated["no_date"] is True and undated["return_t1"] is None
+
+    # L3 with figure checks against yfinance
+    l3 = api.post(f"/reviews/items/{excl['review_id']}/document-analysis", headers=H, json=document_payload())
+    assert l3.status_code == 200, l3.text
+    checks = {c["metric"]: c for c in l3.json()["figure_checks"]}
+    assert checks["revenue"]["matches"] is True
+    assert checks["net_income"]["matches"] is False and checks["net_income"]["difference_pct"] == \
+        pytest.approx(-1.0e12 / -1.2e12 - 1, abs=1e-6)
+    assert checks["total_assets"]["matches"] is None
+
+    # assessment checks against the stored item
+    wrong = assessment_payload(excl, "CONTINUE", risk="HIGH")
+    wrong["modules"] = ["L1"]
+    response = api.post(f"/reviews/items/{excl['review_id']}/assessment", headers=H, json=wrong)
+    assert response.status_code == 422 and "modules are" in response.text
+    bad_enum = api.post(f"/reviews/items/{excl['review_id']}/assessment", headers=H,
+                        json=assessment_payload(excl, "PROCEED"))
+    assert bad_enum.status_code == 422
+
+    context = reviews.review_context(excl["review_id"])              # what the MCP tool returns
+    assert context["gold_snapshot"]["score"]["total_score"] == 35.0
+    done = api.post(f"/reviews/items/{excl['review_id']}/assessment", headers=H,
+                    json=assessment_payload(excl, "CONTINUE_WITH_CONDITIONS", conditions=["Jaminan bank"]))
+    assert done.status_code == 200, done.text
+    assert done.json()["batch_status"] is None                       # other items still open
+
+    api.post(f"/reviews/items/{akra['review_id']}/web-research", headers=H,
+             json=web_payload(urls=("https://news.example.com/akra-1", "https://news.example.com/excl-1")))
+    api.post(f"/reviews/items/{akra['review_id']}/assessment", headers=H,
+             json=assessment_payload(akra, "PROCEED", risk="LOW"))
+    failed = api.post(f"/reviews/items/{wika['review_id']}/failure", headers=H,
+                      json={"error_message": "Synthesis output invalid", "step": "synthesis", "attempts": 3})
+    assert failed.json()["batch_status"] == "awaiting_decision"
+    assert event(wika_event)["status"] == "open"
+
+    # stored report and dashboard item
+    report = api.get(f"/reviews/items/{excl['review_id']}").json()
+    assert report["report"]["gold"]["total_score"] == 35.0 and report["report"]["recommended_conditions"] == \
+        ["Jaminan bank"]
+    assert report["notebook_url"].startswith("https://notebooklm") and len(report["articles"]) == 3
+    assert {i["module"] for i in report["insights"]} == {"L2", "L3"}
+    assert report["llm_usage"]["total_input_tokens"] == 1000 + 30 + 30   # agent + two embedding calls
+    assert report["relationship_assessment"] is None
+
+    # duplicate URL across two tickers: one article, two mappings
+    with db.connection() as conn:
+        n_articles = conn.execute("select count(*) n from rag.news_articles where url like '%%excl-1'"
+                                  ).fetchone()["n"]
+        mapped = conn.execute("""select array_agg(t.ticker order by t.ticker) tickers from rag.news_article_tickers t
+                                 join rag.news_articles a using (article_id) where a.url like '%%excl-1'"""
+                              ).fetchone()["tickers"]
+    assert n_articles == 1 and mapped == ["AKRA.JK", "EXCL.JK"]
+
+    # digest
+    batch = api.get(f"/reviews/{batch_id}").json()
+    assert batch["status"] == "awaiting_decision" and batch["digest_recipient"] == "analyst@example.com"
+    assert [r["ticker"] for r in batch["digest"]["needs_decision"]] == ["EXCL.JK", "AKRA.JK"]
+    assert batch["digest"]["failed"][0]["ticker"] == "WIKA.JK"
+    assert "Perlu keputusan (2)" in batch["digest_html"] and "Gagal diproses (1)" in batch["digest_html"]
+
+    # decisions: invalid ones, then partial, then complete
+    url = f"/reviews/{batch_id}/decisions"
+    bad = api.post(url, headers=H, json={"decisions": [{"ticker": "AKRA", "final_decision": "CONTINUE"},
+                                                       {"ticker": "WIKA", "final_decision": "DO_NOT_PROCEED"}]})
+    assert bad.status_code == 422 and "not valid for a candidate" in bad.text and "is failed" in bad.text
+    partial = api.post(url, headers=H, json={"decided_by": "lead@example.com", "decisions": [
+        {"review_id": excl["review_id"], "final_decision": "CONTINUE_WITH_CONDITIONS", "decision_notes": "OK"}]})
+    assert partial.json()["status"] == "awaiting_decision" and partial.json()["pending"] == 1
+    again = api.post(url, headers=H, json={"decisions": [{"ticker": "EXCL", "final_decision": "TERMINATE"}]})
+    assert again.status_code == 422 and "already decided" in again.text
+    final = api.post(url, headers=H, json={"decisions": [{"ticker": "AKRA", "final_decision": "PROCEED"}]}).json()
+    assert final["status"] == "decided" and final["decided_by"] == "analyst@example.com"
+
+    entry = {t: watchlist.get_entry(t) for t in ("EXCL.JK", "AKRA.JK", "WIKA.JK")}
+    assert entry["AKRA.JK"]["relationship_status"] == "active_partner"
+    assert entry["EXCL.JK"]["next_quarterly_review_at"] - entry["EXCL.JK"]["last_reviewed_at"] == timedelta(days=90)
+    assert entry["WIKA.JK"]["last_reviewed_at"] is None
+    assert event(excl_event)["status"] == "closed" and event(wika_event)["status"] == "open"
+    with db.connection() as conn:
+        decided = conn.execute("select decided_by from review.items where review_id = %s",
+                               (excl["review_id"],)).fetchone()["decided_by"]
+    assert decided == "lead@example.com"
+    assert api.post(url, headers=H, json={"decisions": [{"ticker": "AKRA", "final_decision": "PROCEED"}]}
+                    ).status_code == 409
+
+
+def test_terminate_and_do_not_proceed(api):
+    add("EXCL")
+    add("WIKA", status="candidate")
+    _, items = create(api, [{"ticker": "EXCL", "modules": ["L1"]}, {"ticker": "WIKA", "modules": ["L1"]}])
+    for ticker, rec in (("EXCL.JK", "TERMINATE"), ("WIKA.JK", "DO_NOT_PROCEED")):
+        item = items[ticker]
+        assert api.post(f"/reviews/items/{item['review_id']}/assessment", headers=H,
+                        json=assessment_payload(item, rec)).status_code == 200
+    batch_id = next(iter(items.values()))["review_id"]
+    with db.connection() as conn:
+        batch_id = conn.execute("select batch_id from review.items where review_id = %s", (batch_id,)
+                                ).fetchone()["batch_id"]
+    api.post(f"/reviews/{batch_id}/decisions", headers=H, json={"decisions": [
+        {"ticker": "EXCL", "final_decision": "TERMINATE"}, {"ticker": "WIKA", "final_decision": "DO_NOT_PROCEED"}]})
+    excl, wika = watchlist.get_entry("EXCL.JK"), watchlist.get_entry("WIKA.JK")
+    assert excl["relationship_status"] == "terminated" and excl["terminated_at"] is not None
+    assert excl["next_quarterly_review_at"] is None
+    assert wika["relationship_status"] == "candidate" and wika["next_quarterly_review_at"] is None
+    assert api.post("/reviews", json={"items": [{"ticker": "EXCL", "modules": ["L1"]}]}).status_code == 422
+
+
+def test_l3_without_report_location_is_a_diligence_gap(api):
+    add("AKRA", status="candidate")
+    _, items = create(api, [{"ticker": "AKRA", "modules": ["L1", "L3"]}])
+    item = items["AKRA.JK"]
+    response = api.post(f"/reviews/items/{item['review_id']}/assessment", headers=H,
+                        json=assessment_payload(item, "PROCEED", risk="MEDIUM"))
+    assert response.status_code == 200, response.text
+    report = api.get(f"/reviews/items/{item['review_id']}").json()["report"]
+    assert "No annual report location" in report["diligence_gaps"][0]
+    assert reviews.module_results(item["review_id"])["report_location_missing"] is True
+
+
+# ---------------------------------------------------------------------------
+# Insights: earlier reviews only (step 2.7, D2.16)
+# ---------------------------------------------------------------------------
+def _review_with_l2(api, ticker, urls):
+    body, items = create(api, [{"ticker": ticker, "modules": ["L2"]}])
+    item = items[f"{ticker}.JK"]
+    assert api.post(f"/reviews/items/{item['review_id']}/web-research", headers=H,
+                    json=web_payload(urls=urls)).status_code == 200
+    api.post(f"/reviews/items/{item['review_id']}/assessment", headers=H,
+             json=assessment_payload(item, "CONTINUE", risk="LOW"))
+    api.post(f"/reviews/{body['batch_id']}/decisions", headers=H,
+             json={"decisions": [{"ticker": ticker, "final_decision": "CONTINUE"}]})
+    return item["review_id"]
+
+
+def test_search_past_insights_earlier_reviews_only(api):
+    add("EXCL")
+    add("TLKM")
+    first = _review_with_l2(api, "EXCL", ("https://a.example.com/1", "https://a.example.com/2"))
+    _review_with_l2(api, "TLKM", ("https://t.example.com/1", "https://t.example.com/2"))
+    second = _review_with_l2(api, "EXCL", ("https://a.example.com/3", "https://a.example.com/4"))
+
+    query = insights.insight_text("Temuan 0", "Penting untuk kerja sama")     # same text as a stored insight
+    earlier = insights.search_past("EXCL.JK", query, str(second))
+    assert earlier and {str(r["review_id"]) for r in earlier} == {str(first)}
+    assert len(earlier) == 3 and earlier[0]["finding"] == "Temuan 0"
+    assert earlier[0]["similarity"] == pytest.approx(1.0)
+    assert insights.search_past("EXCL.JK", query, str(first)) == []
+    everything = insights.search_past("EXCL.JK", query)
+    assert {str(r["review_id"]) for r in everything} == {str(first), str(second)}
+    assert len(insights.search_past("EXCL.JK", "x", top_k=2)) == 2
+
+
+# ---------------------------------------------------------------------------
+# MCP server over HTTP with the shared secret (step 2.9, acceptance 3)
+# ---------------------------------------------------------------------------
+def test_mcp_tools_over_http(api):
+    import httpx2
+    from mcp import Client
+    from mcp.client.streamable_http import streamable_http_client
+
+    import mcp_server
+
+    add("EXCL")
+    seed_prices(["EXCL.JK"])
+    _, items = create(api, [{"ticker": "EXCL", "modules": ["L1"]}])
+    review_id = str(items["EXCL.JK"]["review_id"])
+
+    async def session(headers):
+        transport = httpx2.ASGITransport(app=main.app)
+        async with httpx2.AsyncClient(transport=transport, base_url="http://api", headers=headers) as http:
+            async with Client(streamable_http_client("http://api/mcp", http_client=http)) as client:
+                tools = {t.name for t in (await client.list_tools()).tools}
+                context = await client.call_tool("get_review_context", {"review_id": review_id})
+                modules = await client.call_tool("get_module_results", {"review_id": review_id})
+                assessment = await client.call_tool("get_relationship_assessment", {"ticker": "EXCL"})
+                past = await client.call_tool("search_past_insights", {"ticker": "EXCL", "query": "utang",
+                                                                       "review_id": review_id})
+                return tools, context, modules, assessment, past
+
+    async def unauthorised():
+        transport = httpx2.ASGITransport(app=main.app)
+        async with httpx2.AsyncClient(transport=transport, base_url="http://api") as http:
+            return (await http.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"})).status_code
+
+    async def run():
+        async with mcp_server.server.session_manager.run():
+            return await session(H), await unauthorised()
+
+    (tools, context, modules, assessment, past), status = asyncio.run(run())
+    assert status == 401
+    assert tools == {"get_review_context", "get_module_results", "search_past_insights",
+                     "get_relationship_assessment"}
+    assert context.structured_content["gold_snapshot"]["score"]["total_score"] == 35.0
+    assert modules.structured_content["web_research"] is None
+    assert assessment.structured_content["assessment"] is None
+    assert past.structured_content["results"] == []
+    with db.connection() as conn:
+        stored = conn.execute("select gold_snapshot from review.items where review_id = %s", (review_id,)
+                              ).fetchone()["gold_snapshot"]
+    assert stored["score"]["total_score"] == 35.0

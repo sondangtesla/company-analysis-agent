@@ -12,7 +12,7 @@ TABLES = [
     "rag.news_article_tickers", "rag.news_articles", "gold.risk_change_events", "gold.evaluation_baselines",
     "gold.quant_scores", "gold.market_signals", "gold.financial_ratios", "silver.data_quality_issues",
     "silver.price_history", "silver.company_profiles", "silver.financial_line_items", "bronze.price_fetches",
-    "bronze.statement_fetches", "ops.pipeline_runs", "ops.watchlist",
+    "bronze.statement_fetches", "ops.pipeline_runs", "ops.relationship_assessments", "ops.watchlist",
 ]
 
 

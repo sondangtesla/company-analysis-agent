@@ -65,6 +65,7 @@ WORKFLOW 2: RISK REVIEW (analyst-triggered)
 - Columns written back by n8n: `intake_status` (`added` | `updated` | `invalid_ticker` | `error`), `intake_message`, `processed_at`.
 - n8n sends all unprocessed rows in one `POST /watchlist` call and writes the per-row result back.
 - The seed partners are loaded from the same sheet. `ops.watchlist` is the source of truth.
+- Second tab `relationship_assessment` (active partners only): `ticker`, `period` (`YYYYQn`), `payment_timeliness` (1–5), `delivery_quality` (1–5), `incident_count`, `previous_conditions_met` (`yes` | `partial` | `no` | `n/a`), `notes`, `assessor`; written back: `intake_status` (`added` | `error`), `intake_message`, `processed_at`. Rows are posted to `POST /relationship-assessments` and stored append-only (the newest row per ticker wins). The assessment is kept out of the 0–100 score. Template: `n8n/templates/relationship_assessment_template.csv`.
 
 ### 4.2 Triggers
 - n8n Schedule Trigger calls `POST /pipeline/run` **once a day at 18:00 WIB, Monday–Friday** (after the IDX close), plus on-demand runs (after intake, before a demo).
@@ -120,7 +121,7 @@ The thresholds of the first three signals were set from measured IDX distributio
 - Anchors and weights live in configuration with `calc_version` and are documented in the README. Known weakness: not sector-adjusted.
 
 ### 4.8 Change events and suggested modules
-- Events: financial risk signal worsens; new HIGH financial flag; new HIGH market flag; a new fiscal period becomes complete.
+- Events: financial risk signal worsens; new HIGH financial flag; new HIGH market flag; a new fiscal period becomes complete; an internal relationship assessment is poor (`relationship_concern`: HIGH when previous conditions were not met; MEDIUM when payment timeliness ≤ 2, delivery quality ≤ 2 or incidents ≥ 3; one event per poor row).
 - Suggested modules: quarterly review without change → `L1`; open change event → `L1,L2`; new candidate or HIGH-severity event → `L1,L2,L3`. Precedence: sheet override → new candidate → HIGH event → other open event → `weak_fundamentals` (no open event, weak band, not reviewed in 30 days; suggests `L1`, L2/L3 optional) → quarterly. The sheet `analysis_modules` value is the override.
 - Suggestions are shown on the dashboard as default checkboxes only; they never start a review.
 
@@ -128,8 +129,9 @@ The thresholds of the first three signals were set from measured IDX distributio
 
 ### 5.1 Batches
 - The analyst selects tickers and modules on the dashboard; one `POST /reviews` call creates one batch.
-- `trigger_reason` per item: `new_candidate` | `change_detected` | `quarterly` | `analyst_manual`.
+- `trigger_reason` per item: `new_candidate` | `change_detected` | `weak_fundamentals` | `quarterly` | `analyst_manual`.
 - `terminated` tickers cannot be reviewed.
+- `review_type` = `candidate` or `partner` from `relationship_status`. A ticker already in an unfinished batch is rejected (409). `POST /reviews` creates the batch (`queued`), moves the ticker's open events to `in_review` and calls the n8n webhook with `batch_id`; if n8n is unreachable the batch stays `queued` with `error_message` and can be re-sent with `POST /reviews/{batch_id}/dispatch`.
 
 ### 5.2 Analysis modules (checkboxes, any combination, at least one)
 | Module | What runs | Output |
@@ -153,6 +155,7 @@ Gold numbers are always passed as context, even when L1 is not selected.
 
 ### 5.5 Synthesis and prompt requirements
 - After the selected modules finish, a synthesis agent (n8n AI Agent, OpenAI) combines the module outputs into one verdict, using the MCP tools in §5.8.
+- Partner reviews use the latest internal relationship assessment (`get_relationship_assessment`) in their own report section; when none exists the review runs and the report says so.
 - Prompt texts (web research, document analysis, synthesis) are version-controlled in `n8n/prompts/` and pasted into the n8n nodes.
 - All prompts: quote Python numbers exactly; never invent figures, pages, sources or dates; calibrate by `evaluation_purpose`, `deal_value` and review type.
 - **L3** answers (a) does the report already disclose the risks seen in news or prices; (b) does management's narrative contradict the numbers; (c) **what new insights does the report reveal that neither the quantitative nor the news analysis showed?**
@@ -169,7 +172,7 @@ Gold numbers are always passed as context, even when L1 is not selected.
 ### 5.7 Digest email and decisions
 - One email per batch to `DIGEST_RECIPIENT`: **Needs decision** (sorted HIGH → LOW), then **No material change (FYI)**; one row per ticker (risk badge, total score + band, recommendation, headline, key changes); a link per ticker to its dashboard report page; a footer noting that the analysis is automated and supports, not replaces, the decision. Text in Bahasa Indonesia.
 - n8n decision form: one dropdown per ticker pre-filled with the AI recommendation, plus "approve all as recommended".
-- `POST /reviews/{batch_id}/decisions` stores the decisions and updates watchlist status (`candidate → active_partner`; `active_partner → terminated`). No notification emails; decisions appear on the dashboard.
+- `POST /reviews/{batch_id}/decisions` stores the decisions. Decisions may be partial; the batch becomes `decided` when every item has one. Watchlist status: `PROCEED*` → `active_partner`; `DO_NOT_PROCEED` and `CONTINUE*` → unchanged; `TERMINATE` → `terminated`. `last_reviewed_at` is set at decision time and `next_quarterly_review_at` = decision + 90 days for active partners. The linked events are `closed`. `decided_by` = the form responder's email, else `DIGEST_RECIPIENT`. Report links use `DASHBOARD_BASE_URL/reports/{review_id}`. No notification emails; decisions appear on the dashboard.
 
 ### 5.8 MCP tools
 Served by FastAPI at `/mcp` (streamable HTTP), consumed by the synthesis agent through the n8n MCP Client Tool:
@@ -179,6 +182,9 @@ Served by FastAPI at `/mcp` (streamable HTTP), consumed by the synthesis agent t
 | `get_review_context(review_id)` | Watchlist data, modules, trigger reason, gold snapshot (ratios, trends, market signals, quantitative score, flags, open events) | Stores `gold_snapshot` on the review item |
 | `get_module_results(review_id)` | Validated L2/L3 outputs, including event-study returns | — |
 | `search_past_insights(ticker, query)` | Similar insights from earlier reviews (pgvector), with dates | — |
+| `get_relationship_assessment(ticker)` | Latest and previous internal relationship assessment, or `null` | — |
+
+Every call requires the `X-Webhook-Secret` header.
 
 ## 6. Analyst Dashboard (Next.js)
 1. **Watchlist:** status, total score + band, latest signals, open events, suggested modules, last decision; select tickers + modules → Run review.
@@ -193,6 +199,8 @@ UI text in Bahasa Indonesia (configurable). Guardrails: shadcn/ui, API types gen
 ops.watchlist              ticker PK, company_name, relationship_status, evaluation_purpose, deal_value,
                            report_location, analysis_modules_override text[], added_via, sheet_row, added_at,
                            last_reviewed_at, next_quarterly_review_at
+ops.relationship_assessments  id PK, ticker FK, period, payment_timeliness, delivery_quality, incident_count,
+                           previous_conditions_met, notes, assessor, source_sheet_row, created_at
 ops.pipeline_runs          run_id PK, trigger, started_at, finished_at, status, tickers_total, tickers_ok,
                            tickers_failed, summary jsonb
 
@@ -223,12 +231,14 @@ gold.v_review_suggestions  view: ticker, suggested_modules text[], reasons
 
 rag.news_articles          article_id PK, url UNIQUE, title, source, published_at, content, provider, fetched_at
 rag.news_article_tickers   (article_id, ticker) PK, relevance, query
-rag.news_event_returns     (article_id, ticker) PK, return_t1, return_t5, computed_at
+rag.news_event_returns     (article_id, ticker) PK, base_date, return_t1, return_t5, abnormal_return_t1,
+                           abnormal_return_t5, beta_used, computed_at
 rag.insights               insight_id PK, review_id FK, ticker, module (L2|L3), finding, why_it_matters,
                            source_url null, page_number null, published_at null, embedding vector(1536),
                            created_at  (HNSW cosine index)
 
-review.batches             batch_id PK, created_at, status, ticker_count, email_sent_at, decided_at
+review.batches             batch_id PK, created_at, status, ticker_count, email_sent_at, decided_at,
+                           n8n_execution_id, error_message
 review.items               review_id PK, batch_id FK, ticker, review_type, modules text[],
                            suggested_modules text[], trigger_reason, status, report jsonb,
                            web_research jsonb, document_analysis jsonb, notebook_url, report_file_name,
@@ -245,10 +255,12 @@ review.evidence            id PK, review_id FK, article_id FK (articles used by 
 | `GET /watchlist` | Watchlist with score, latest signals, open events, suggested modules, last decision |
 | `POST /pipeline/run` | Start Workflow 1 (`tickers`, `force_refresh` optional); returns `run_id` |
 | `GET /pipeline/runs/{run_id}` | Run status and per-ticker results |
-| `GET /companies/{ticker}` | Gold ratios + history, market signals + price history (with benchmark), scores, events, data-quality issues, reviews |
+| `GET /companies/{ticker}` | Gold ratios + history, market signals + price history (with benchmark), scores, events, data-quality issues, reviews, relationship assessments |
+| `POST /relationship-assessments` | Insert 1..N assessment sheet rows; per-row result for write-back; opens `relationship_concern` events |
 | `POST /reviews` | `{"items": [{"ticker": "TLKM.JK", "modules": ["L1","L2"]}]}` → `batch_id`; calls the n8n webhook |
 | `GET /reviews` | List batches |
 | `GET /reviews/{batch_id}` | Batch status, items; digest payload + HTML once every item is completed or failed (batch → `awaiting_decision`) |
+| `POST /reviews/{batch_id}/dispatch` | Re-send a `queued` batch to the n8n webhook |
 | `POST /reviews/{batch_id}/status` | n8n reports `collecting_evidence` / `running` / `failed` |
 | `GET /reviews/items/{review_id}` | Full report for the dashboard report page |
 | `POST /reviews/items/{review_id}/web-research` | L2 output; store articles; event study; 422 on validation errors |
@@ -266,7 +278,9 @@ review.evidence            id PK, review_id FK, article_id FK (articles used by 
 - Unit tests for ratios, market signals, quantitative score, event study, change detection, MCP tools and output validation; n8n workflows are exported to `n8n/workflows/` and reviewed.
 - Evaluation includes about 30 manually labelled articles for L2 relevance and insight quality.
 - Market and language configuration: `MARKET_SUFFIX=.JK`, `MARKET_BENCHMARK=^JKSE`, `MARKET_CALENDAR=XIDX`, `MARKET_CURRENCY=IDR`, `OUTPUT_LANGUAGE=id`, `SEED_FILE`.
-- Secrets only in `.env` (`DATABASE_URL`, `OPENAI_API_KEY`, `TAVILY_API_KEY`, `GEMINI_API_KEY`, `DIGEST_RECIPIENT`, ...); the Gemini Notebook OAuth credential lives in n8n.
+- n8n-called write endpoints and `/mcp` require the `X-Webhook-Secret` header (`WEBHOOK_SHARED_SECRET`); FastAPI sends it on the webhook call.
+- Secrets only in `.env` (`DATABASE_URL`, `OPENAI_API_KEY`, `TAVILY_API_KEY`, `GEMINI_API_KEY`, `DIGEST_RECIPIENT`, `WEBHOOK_SHARED_SECRET`, `N8N_REVIEW_WEBHOOK_URL`, ...); the Gemini Notebook OAuth credential lives in n8n.
+- LLM cost in `llm_usage` from env prices: `LLM_PRICE_INPUT_PER_1M`, `LLM_PRICE_OUTPUT_PER_1M`, `GEMINI_PRICE_INPUT_PER_1M`, `GEMINI_PRICE_OUTPUT_PER_1M`, `EMBEDDING_PRICE_PER_1M`.
 
 ## 10. Scope
 - **MVP / capstone version (before 2026-12-16):** IDX market, everything in sections 4–9, a seed of 10 partners (TLKM, ASII, ICBP, KLBF, ANTM, UNVR, SMGR, AMRT, JSMR, EXCL) plus 3 case-study candidates added through the sheet during the demo (AKRA, WIKA, GOTO).
@@ -284,7 +298,8 @@ company-analysis-agent/
 ├── docs/                            # data model, debug card
 ├── n8n/
 │   ├── workflows/                   # exported workflow JSON (built by the author)
-│   └── prompts/                     # web research, document analysis and synthesis prompts
+│   ├── prompts/                     # web research, document analysis and synthesis prompts
+│   └── templates/                   # Google Sheet tab templates (CSV)
 ├── backend/
 │   ├── Dockerfile                   # FastAPI image (service `api`)
 │   ├── main.py, config.py, db.py, schemas.py

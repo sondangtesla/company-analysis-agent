@@ -1,0 +1,856 @@
+{
+  "name": "WF-A Intake",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## WF-A Intake\n1. Both triggers: Google Sheets Trigger credential, pick the spreadsheet and the tab (watchlist_intake / relationship_assessment).\n2. The two Read and two Write back nodes: Google Sheets credential, same spreadsheet and tab; in Write back check 'Column to match on' = row_number.\n3. The three POST nodes: Header Auth = FastAPI secret.\n4. Settings > Error Workflow = WF-D Errors.\n5. Test with Manual run, then Save and Activate.",
+        "height": 300,
+        "width": 380
+      },
+      "id": "84a0b03e-8e68-4b79-bc58-c685e25b43b2",
+      "name": "Setup notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -420,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "documentId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "event": "anyUpdate",
+        "options": {
+          "columnsToWatch": [
+            "ticker",
+            "company_name",
+            "relationship_status",
+            "evaluation_purpose",
+            "deal_value",
+            "report_location",
+            "analysis_modules"
+          ]
+        }
+      },
+      "id": "a04c86df-8c40-46ca-8b41-764d0f455701",
+      "name": "Watchlist changed",
+      "type": "n8n-nodes-base.googleSheetsTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "92d7546a-0bc7-4cd4-a478-6d48b8957e82",
+      "name": "Manual run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "options": {}
+      },
+      "id": "dae01c47-207e-4a21-99a8-c580c0609eca",
+      "name": "Read watchlist tab",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        220,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "53b6c927-4609-496e-9fef-e70b35d10d67",
+              "leftValue": "={{ $json.ticker }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              },
+              "rightValue": ""
+            },
+            {
+              "id": "f9f218ba-8fc5-4835-ae08-ba5e4015aaca",
+              "leftValue": "={{ $json.processed_at }}",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "8c60984b-046e-4dc0-95f9-26873a56d4c8",
+      "name": "Unprocessed watchlist rows",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f08de02e-0bd2-4e79-9bab-3659b104eefd",
+              "name": "sheet_row",
+              "value": "={{ $json.row_number }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {},
+        "includeOtherFields": true
+      },
+      "id": "264ca0fe-da68-4708-ace3-914d86691344",
+      "name": "Add sheet_row (watchlist)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "rows",
+        "options": {}
+      },
+      "id": "9a0f85c1-5be6-467d-bba1-7a38a045e1ea",
+      "name": "Collect watchlist rows",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL }}/watchlist",
+        "options": {},
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ rows: $json.rows }) }}"
+      },
+      "id": "ce5b4915-7f86-47a0-8697-d06e30f651e3",
+      "name": "POST /watchlist",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "results",
+        "options": {}
+      },
+      "id": "2b510483-68b2-439a-9b56-fcec97d58209",
+      "name": "Watchlist results",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        1320,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f32af602-5d3f-4104-a948-dd46a5a56d03",
+              "name": "row_number",
+              "value": "={{ $json.sheet_row }}",
+              "type": "number"
+            },
+            {
+              "id": "5284a72d-a216-4ee8-836a-1ba0bb587570",
+              "name": "intake_status",
+              "value": "={{ $json.intake_status }}",
+              "type": "string"
+            },
+            {
+              "id": "aba02c76-cafb-4ffc-83b4-0d20906ffcf5",
+              "name": "intake_message",
+              "value": "={{ $json.intake_message }}",
+              "type": "string"
+            },
+            {
+              "id": "36dea1e7-8ea3-48a7-9416-ffbceff3a68f",
+              "name": "processed_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "8285dccf-2d73-4339-ae7f-b9c551a16efc",
+      "name": "Watchlist write-back fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1540,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "row_number"
+          ],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "bbc8301c-5f20-41cd-8c7a-3bde38f8b388",
+      "name": "Write back watchlist",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1760,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "390b9063-b846-4ebe-bc81-515a0694c83a",
+              "name": "tickers",
+              "value": "={{ $json.results.filter(r => r.intake_status === 'added').map(r => r.ticker) }}",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f023b3b0-c7b6-4ebf-86b3-e93f8acd69c2",
+      "name": "New tickers",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1320,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "6c70c340-de6d-4458-9209-499975bb1ab4",
+              "leftValue": "={{ $json.tickers.length }}",
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              },
+              "rightValue": 0
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "43bf9210-71b1-45cf-8e98-fbd71973ef3c",
+      "name": "Any new ticker?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1540,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL }}/pipeline/run",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": false,
+              "neverError": true
+            }
+          }
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ trigger: 'intake', tickers: $json.tickers }) }}"
+      },
+      "id": "6e8cb45b-dc93-4070-ba54-538bc4c319bc",
+      "name": "Run pipeline for new tickers",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1760,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "documentId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "event": "anyUpdate",
+        "options": {
+          "columnsToWatch": [
+            "ticker",
+            "period",
+            "payment_timeliness",
+            "delivery_quality",
+            "incident_count",
+            "previous_conditions_met",
+            "notes",
+            "assessor"
+          ]
+        }
+      },
+      "id": "622c9b43-31d6-4b7a-b1e0-f9b022233346",
+      "name": "Assessment changed",
+      "type": "n8n-nodes-base.googleSheetsTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        600
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "options": {}
+      },
+      "id": "c0e5bf65-2c69-4b89-9c75-44238dbd3a9c",
+      "name": "Read assessment tab",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        220,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "53b6c927-4609-496e-9fef-e70b35d10d67",
+              "leftValue": "={{ $json.ticker }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              },
+              "rightValue": ""
+            },
+            {
+              "id": "f9f218ba-8fc5-4835-ae08-ba5e4015aaca",
+              "leftValue": "={{ $json.processed_at }}",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "a131d13e-2cc4-4a4d-b395-2218d53a6bc7",
+      "name": "Unprocessed assessment rows",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "af281923-e412-4cdb-b0df-b3ff7170a6c1",
+              "name": "sheet_row",
+              "value": "={{ $json.row_number }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {},
+        "includeOtherFields": true
+      },
+      "id": "b739c5bb-fa09-4a97-8954-f33ef2cf15dc",
+      "name": "Add sheet_row (assessment)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        660,
+        600
+      ]
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "rows",
+        "options": {}
+      },
+      "id": "06a7d816-8778-4c62-b439-a12a5b568f75",
+      "name": "Collect assessment rows",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        880,
+        600
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL }}/relationship-assessments",
+        "options": {},
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ rows: $json.rows }) }}"
+      },
+      "id": "c4eb583e-6a3d-448b-aaeb-18837c9d8abc",
+      "name": "POST /relationship-assessments",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        600
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "results",
+        "options": {}
+      },
+      "id": "d9e003cd-21b3-42af-8cd1-9e9e3be402de",
+      "name": "Assessment results",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        1320,
+        600
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2aba3b0c-ff89-45b4-ba29-fcdb0e601d37",
+              "name": "row_number",
+              "value": "={{ $json.sheet_row }}",
+              "type": "number"
+            },
+            {
+              "id": "4b9fc5f7-6123-44b0-984d-832628326267",
+              "name": "intake_status",
+              "value": "={{ $json.intake_status }}",
+              "type": "string"
+            },
+            {
+              "id": "b5788c67-db5a-4187-8b5c-6e1c2294f166",
+              "name": "intake_message",
+              "value": "={{ $json.intake_message }}",
+              "type": "string"
+            },
+            {
+              "id": "7bb6840b-9cb0-4fa4-9c10-10f91d604759",
+              "name": "processed_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "bf19532f-a17f-43aa-914b-8d4693829f65",
+      "name": "Assessment write-back fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1540,
+        600
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "row_number"
+          ],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "1f38a490-aed5-4b57-9a13-b22b0d4350fa",
+      "name": "Write back assessments",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1760,
+        600
+      ]
+    }
+  ],
+  "connections": {
+    "Watchlist changed": {
+      "main": [
+        [
+          {
+            "node": "Add sheet_row (watchlist)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual run": {
+      "main": [
+        [
+          {
+            "node": "Read watchlist tab",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read assessment tab",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read watchlist tab": {
+      "main": [
+        [
+          {
+            "node": "Unprocessed watchlist rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unprocessed watchlist rows": {
+      "main": [
+        [
+          {
+            "node": "Add sheet_row (watchlist)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add sheet_row (watchlist)": {
+      "main": [
+        [
+          {
+            "node": "Collect watchlist rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect watchlist rows": {
+      "main": [
+        [
+          {
+            "node": "POST /watchlist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST /watchlist": {
+      "main": [
+        [
+          {
+            "node": "Watchlist results",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "New tickers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Watchlist results": {
+      "main": [
+        [
+          {
+            "node": "Watchlist write-back fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Watchlist write-back fields": {
+      "main": [
+        [
+          {
+            "node": "Write back watchlist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New tickers": {
+      "main": [
+        [
+          {
+            "node": "Any new ticker?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any new ticker?": {
+      "main": [
+        [
+          {
+            "node": "Run pipeline for new tickers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assessment changed": {
+      "main": [
+        [
+          {
+            "node": "Add sheet_row (assessment)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read assessment tab": {
+      "main": [
+        [
+          {
+            "node": "Unprocessed assessment rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unprocessed assessment rows": {
+      "main": [
+        [
+          {
+            "node": "Add sheet_row (assessment)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add sheet_row (assessment)": {
+      "main": [
+        [
+          {
+            "node": "Collect assessment rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect assessment rows": {
+      "main": [
+        [
+          {
+            "node": "POST /relationship-assessments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST /relationship-assessments": {
+      "main": [
+        [
+          {
+            "node": "Assessment results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assessment results": {
+      "main": [
+        [
+          {
+            "node": "Assessment write-back fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assessment write-back fields": {
+      "main": [
+        [
+          {
+            "node": "Write back assessments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Jakarta"
+  },
+  "active": false,
+  "tags": []
+}

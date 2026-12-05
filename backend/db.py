@@ -50,6 +50,19 @@ def _dumps(obj) -> str:
 set_json_dumps(_dumps)
 
 
+def jsonable(obj):
+    """Round-trip through the jsonb encoder: Decimals -> float, dates -> ISO strings, UUIDs -> str."""
+    import json
+    import uuid
+
+    def default(value):
+        if isinstance(value, uuid.UUID):
+            return str(value)
+        return _json_default(value)
+
+    return json.loads(json.dumps(obj, default=default, allow_nan=False))
+
+
 def _configure(conn: psycopg.Connection) -> None:
     """Register the pgvector adapter when the extension exists (it does after migration 001)."""
     try:
@@ -83,6 +96,10 @@ def init_pool(url: Optional[str] = None) -> ConnectionPool:
         )
         _pool_url = url
         return _pool
+
+
+def pool_ready() -> bool:
+    return _pool is not None
 
 
 def close_pool() -> None:
@@ -119,4 +136,4 @@ def ping() -> bool:
         return False
 
 
-__all__ = ["Jsonb", "connection", "transaction", "init_pool", "close_pool", "ping"]
+__all__ = ["Jsonb", "jsonable", "connection", "transaction", "init_pool", "close_pool", "ping"]

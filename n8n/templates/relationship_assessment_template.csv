@@ -1,0 +1,4 @@
+ticker,period,payment_timeliness,delivery_quality,incident_count,previous_conditions_met,notes,assessor,intake_status,intake_message,processed_at
+EXCL,2026Q4,2,3,3,no,"Two invoices paid 45+ days late in Oct-Nov; the agreed capacity upgrade from the last review was not delivered; three network outages affected our joint service.",Partnership Team,,,
+JSMR,2026Q4,3,2,1,partial,"Payments on time but toll-data integration delivered six weeks late and with defects; one of two agreed conditions met.",Partnership Team,,,
+TLKM,2026Q4,5,4,0,yes,"All payments on time; deliverables met the SLA; reporting conditions from the last review fulfilled.",Partnership Team,,,

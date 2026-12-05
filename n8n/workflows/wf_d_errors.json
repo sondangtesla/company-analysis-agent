@@ -1,0 +1,70 @@
+{
+  "name": "WF-D Errors",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## WF-D Errors\n1. Send alert: select the Gmail credential.\n2. Save. Other workflows point to this one in Settings > Error Workflow.\n3. The WF-C branch (mark the batch failed) is added in Phase 3.",
+        "height": 300,
+        "width": 380
+      },
+      "id": "dd61c9e0-b6fa-4d78-b99e-8763ff223b7e",
+      "name": "Setup notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -420,
+        -260
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "d1a2747c-0757-4864-9768-dee8c9065555",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $env.DIGEST_RECIPIENT }}",
+        "subject": "=[n8n error] {{ $json.workflow.name }} failed at {{ $json.execution.lastNodeExecuted }}",
+        "emailType": "html",
+        "message": "=<p><b>Workflow:</b> {{ $json.workflow.name }}<br><b>Node:</b> {{ $json.execution.lastNodeExecuted }}<br><b>Error:</b> {{ $json.execution.error.message }}</p><p><a href=\"{{ $json.execution.url }}\">Open execution</a></p>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "f3c0a01c-ed4c-4d9a-a2b0-980fd4e26b2c",
+      "name": "Send alert",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        240,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Send alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Jakarta"
+  },
+  "active": false,
+  "tags": []
+}

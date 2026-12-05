@@ -1,7 +1,7 @@
 # Phase 2: Review Backend (Workflow 2, Python side) + First n8n Workflows
 
-**Status:** Planned. The open decisions in §6 are asked at the start of the phase.
-**Planned window:** 5–8 Dec 2026
+**Status:** Started 2026-12-05. All decisions D2.1–D2.23 taken 2026-12-05 (recommendations approved as written; D2.20–D2.23 finalised in §6). Python steps 2.1–2.10 implemented and tested 2026-12-05; the n8n workflows (2.11–2.13) are with the author.
+**Planned window:** 6–9 Dec 2026
 **Sources:** `SPEC.md` §5, §7, §8 · `keputusan_awal_architecture.md` §4 and Change Log (2026-11-27 n8n-first entry, 2026-12-02 entries)
 
 ## 1. Goal
@@ -44,9 +44,9 @@ WF-C Review and its sub-workflows, the agent prompts (Phase 3); the dashboard (P
 
 `OPENAI_API_KEY` in `.env`; Google OAuth credentials connected in n8n for Sheets and Gmail (for WF-A and WF-D); the intake Google Sheet with the tabs `watchlist_intake` and `relationship_assessment` (2–3 example assessments for the demo, e.g. EXCL with late payments).
 
-## 6. Open Decisions
+## 6. Decisions (all approved 2026-12-05)
 
-| ID | Question | Recommendation |
+| ID | Question | Decision |
 |---|---|---|
 | D2.1 | Hand-off between FastAPI and n8n | `POST /reviews` creates the batch (`queued`) and calls the n8n webhook with `batch_id`; n8n reads `GET /reviews/{batch_id}`, reports `collecting_evidence` / `running` through `POST /reviews/{batch_id}/status`; the batch becomes `awaiting_decision` automatically when every item is completed or failed |
 | D2.2 | n8n webhook unreachable | The batch stays `queued` with `error_message`; `POST /reviews` still returns 201 with a warning; retry through a new `POST /reviews/{batch_id}/dispatch` |
@@ -67,16 +67,16 @@ WF-C Review and its sub-workflows, the agent prompts (Phase 3); the dashboard (P
 | D2.17 | WF-A intake trigger and sheet layout | Google Sheets Trigger (row added/updated) + manual trigger; one spreadsheet, tab `watchlist_intake`, header exactly as `SPEC.md` §4.1; a row is unprocessed when `processed_at` is empty or older than its last edit |
 | D2.18 | WF-B polling | Poll every 30 s, timeout 30 min; a 409 waits for the running run |
 | D2.19 | WF-D alert channel | Email to `DIGEST_RECIPIENT` with workflow name, failing node and execution URL; marks the batch `failed` when WF-C fails |
-| D2.20 | Relationship assessment fields | **Open.** Proposal: ticker, period (quarter), payment timeliness 1–5, delivery quality 1–5, incident count, previous conditions met (`yes` / `partial` / `no` / `n/a`), free-text notes, assessor |
-| D2.21 | Rule and severity of `relationship_concern` | **Open.** Proposal: opened when payment timeliness ≤ 2, delivery quality ≤ 2, or previous conditions `no`; severity MEDIUM (suggests `L1,L2`), HIGH when conditions `no` (suggests `L1,L2,L3`); one event per new assessment row |
-| D2.22 | Who may be assessed | **Open.** Proposal: active partners only; rows for candidates or unknown tickers get `intake_status = error` |
-| D2.23 | Missing assessment in a partner review | **Open.** Proposal: the review runs; the report states "no internal assessment available" |
+| D2.20 | Relationship assessment fields | Sheet tab `relationship_assessment`, user columns: `ticker`, `period` (`YYYYQn`, e.g. `2026Q4`), `payment_timeliness` (1–5), `delivery_quality` (1–5), `incident_count` (integer ≥ 0), `previous_conditions_met` (`yes` / `partial` / `no` / `n/a`), `notes` (free text, optional), `assessor`. Columns written back by n8n: `intake_status` (`added` / `error`), `intake_message`, `processed_at`. `ops.relationship_assessments` is append-only; a resubmitted ticker + period is stored as a new row and the newest row wins |
+| D2.21 | Rule and severity of `relationship_concern` | HIGH when `previous_conditions_met = no` (view suggests `L1,L2,L3`); otherwise MEDIUM when `payment_timeliness ≤ 2`, `delivery_quality ≤ 2` or `incident_count ≥ 3` (view suggests `L1,L2`); one event per new poor assessment row, opened in the same transaction; the suggestion view itself is unchanged |
+| D2.22 | Who may be assessed | Active partners only; rows for candidates, terminated or unknown tickers get `intake_status = error` with a message |
+| D2.23 | Missing assessment in a partner review | The review runs; `get_relationship_assessment` returns `null` (not an error); the report states that no internal assessment is available |
 
 ## 7. Acceptance Criteria
 
 1. Schema validation rejects partner enums on candidate reviews (and vice versa), missing conditions on `*_WITH_CONDITIONS`, L2 insights without a listed source, and L3 output without page numbers or "not found".
 2. With n8n replaced by test calls, a batch with L1/L2/L3 items reaches `awaiting_decision`, stores module outputs, articles, event-study returns, insights with embeddings, `gold_snapshot` and the assessment; the digest HTML is returned.
-3. The three MCP tools work through an MCP client test (including the shared secret) and `search_past_insights` returns earlier insights only.
+3. The four MCP tools work through an MCP client test (including the shared secret) and `search_past_insights` returns earlier insights only.
 4. Decisions update watchlist status, events and review dates per D2.4–D2.6.
 5. The old code and removed libraries are gone; `pytest` and `pytest -m integration` pass.
 6. The author's WF-A, WF-B and WF-D run against the local stack and are exported to `n8n/workflows/`; review notes are recorded.

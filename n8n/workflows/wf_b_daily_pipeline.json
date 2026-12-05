@@ -1,0 +1,506 @@
+{
+  "name": "WF-B Daily pipeline",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## WF-B Daily pipeline\n1. Start run: Credential for Header Auth = FastAPI secret.\n2. Settings > Error Workflow = WF-D Errors.\n3. Test with Manual run, then Save and Activate.\n\n409 = a run is already active: the workflow waits for that run (D2.18). 'partial' counts as done. Failed runs and the 30-minute timeout end in Stop and Error, so WF-D sends the alert.",
+        "height": 300,
+        "width": 380
+      },
+      "id": "3a0dfa7f-b2cc-4494-be2d-2a2cf0d8ca29",
+      "name": "Setup notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -420,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 18 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "d0a45b3b-2f07-4091-a0bc-11869d3a5f31",
+      "name": "Every weekday 18:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "34253162-376d-4bda-8e04-0269b67cae76",
+      "name": "Manual run",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL }}/pipeline/run",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"trigger\": \"schedule\"}"
+      },
+      "id": "62447c13-bb5e-49c9-8b26-9f1a669a1740",
+      "name": "Start run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "2dd68c02-e77e-4b47-a4cd-dfed342a221a",
+              "leftValue": "={{ $json.statusCode }}",
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              },
+              "rightValue": 202
+            },
+            {
+              "id": "ee85e0c6-d70c-4393-b450-729c1e550ed2",
+              "leftValue": "={{ $json.statusCode }}",
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              },
+              "rightValue": 409
+            }
+          ],
+          "combinator": "or"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "7c330716-12f9-45de-910f-c24ac0b418d1",
+      "name": "Run accepted?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "=POST /pipeline/run returned {{ $json.statusCode }}: {{ JSON.stringify($json.body) }}"
+      },
+      "id": "95ca78f3-b5e8-4004-a13b-0fb31a44ff1b",
+      "name": "Start failed",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        660,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "237025f4-8eef-4fc7-93bd-92853fbaf005",
+              "name": "run_id",
+              "value": "={{ $json.body.run_id }}",
+              "type": "string"
+            },
+            {
+              "id": "37df4cae-3755-4b12-99b6-dbc88b352d3d",
+              "name": "joined_existing_run",
+              "value": "={{ $json.statusCode === 409 }}",
+              "type": "boolean"
+            },
+            {
+              "id": "f94aeb42-49eb-4ece-9d58-c05f9c72d471",
+              "name": "started_at",
+              "value": "={{ $now.toMillis() }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d6128736-8996-42b5-852e-6ec99107424d",
+      "name": "Run info",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        660,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 30,
+        "unit": "seconds"
+      },
+      "id": "77128055-d2eb-4eda-bf77-9d3a8acb8d52",
+      "name": "Wait 30 s",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        100
+      ],
+      "webhookId": "677f249f-e2f5-478a-8eff-e96a64e16a61"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.FASTAPI_BASE_URL }}/pipeline/runs/{{ $('Run info').first().json.run_id }}",
+        "options": {}
+      },
+      "id": "cdfb4ffb-8acd-41c1-8b2b-d66b4bfa2e50",
+      "name": "Get run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "2d7cf95e-807c-4074-9c6b-915da6ee91f1",
+                    "leftValue": "={{ $json.status }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "succeeded"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "succeeded"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "c1fceb5a-d01b-4e22-81c2-52d2769fbd7b",
+                    "leftValue": "={{ $json.status }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "partial"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "partial"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "cc33df04-ee47-4dc6-a037-9f60215b0d5f",
+                    "leftValue": "={{ $json.status }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "failed"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "failed"
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "still running"
+        }
+      },
+      "id": "2a31c81c-dec9-4999-a125-bd8b06d01708",
+      "name": "Run status",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1320,
+        100
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "28e62732-4e56-4b19-86a1-60c61d5844e5",
+      "name": "Done",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1560,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "=Pipeline run {{ $json.run_id }} failed: {{ $json.error_message || 'see GET /pipeline/runs/' + $json.run_id }}"
+      },
+      "id": "287fe424-e7c1-4ac7-a111-074037829436",
+      "name": "Run failed",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1560,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "47df37ba-07a6-4c14-92d8-ddbc71ba1744",
+              "leftValue": "={{ $now.toMillis() - $('Run info').first().json.started_at }}",
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              },
+              "rightValue": 1800000
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "64a0c3f6-02de-4336-9c48-70753379190a",
+      "name": "Timed out?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1560,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "=Pipeline run {{ $('Run info').first().json.run_id }} still {{ $json.status }} after 30 minutes"
+      },
+      "id": "4a92da0a-521b-4cdc-913a-ddd6c86abc16",
+      "name": "Run timed out",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1780,
+        260
+      ]
+    }
+  ],
+  "connections": {
+    "Every weekday 18:00": {
+      "main": [
+        [
+          {
+            "node": "Start run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual run": {
+      "main": [
+        [
+          {
+            "node": "Start run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start run": {
+      "main": [
+        [
+          {
+            "node": "Run accepted?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run accepted?": {
+      "main": [
+        [
+          {
+            "node": "Run info",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Start failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run info": {
+      "main": [
+        [
+          {
+            "node": "Wait 30 s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 30 s": {
+      "main": [
+        [
+          {
+            "node": "Get run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get run": {
+      "main": [
+        [
+          {
+            "node": "Run status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run status": {
+      "main": [
+        [
+          {
+            "node": "Done",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Done",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Run failed",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Timed out?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Timed out?": {
+      "main": [
+        [
+          {
+            "node": "Run timed out",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait 30 s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Jakarta"
+  },
+  "active": false,
+  "tags": []
+}

@@ -44,7 +44,8 @@ def test_migrations_are_idempotent(migrated_db):
                where table_schema in ('ops','bronze','silver','gold','rag','review')""")}
         versions = {r["version"] for r in conn.execute("select version from ops.schema_migrations")}
     assert {"ops.watchlist", "gold.quant_scores", "rag.insights", "review.items", "gold.v_review_suggestions"} <= tables
-    assert {"001_init", "002_weak_fundamentals", "003_optional_deal_value", "004_quant_metrics"} <= versions
+    assert {"001_init", "002_weak_fundamentals", "003_optional_deal_value", "004_quant_metrics",
+            "005_review_backend"} <= versions
 
 
 # ---------------------------------------------------------------------------

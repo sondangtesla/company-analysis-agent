@@ -1,6 +1,6 @@
 # Phase 2 Steps: Review Backend + First n8n Workflows
 
-Open decisions are listed in `fase2.md` §6. Steps marked **(author)** are built by the author in n8n; I provide the node guide first and review the exported JSON afterwards.
+Decisions are listed in `fase2.md` §6 (all approved 2026-12-05). Steps marked **(author)** are configured and tested by the author in n8n; I provide the node guide and an importable draft JSON (`n8n/workflows/`, since 2026-12-05) and review the exported JSON afterwards.
 
 ## 2.1 Cleanup of the old design
 - Remove `/evaluate`, `/ingest`, `GET /documents/{ticker}`, `/analytics/{ticker}`, `agent.py`, `ingestion.py`, `analytics.py`, the ChromaDB folder and the removed libraries (`fase1.md` §5).
@@ -23,6 +23,7 @@ Open decisions are listed in `fase2.md` §6. Steps marked **(author)** are built
 - **Depends on:** D2.1, D2.2, D2.3, D2.6, D2.10.
 
 ## 2.4b Relationship assessment
+- Sheet template: `n8n/templates/relationship_assessment_template.csv` and import guide `docs/guide-relationship-assessment-sheet.md`.
 - Migration: `ops.relationship_assessments` (fields per D2.20, `created_at`, `source_sheet_row`); `gold.risk_change_events.event_type` gains `relationship_concern`.
 - `POST /relationship-assessments` (1..N sheet rows, per-row result like `POST /watchlist`); the rule of D2.21 opens the event in the same transaction; `GET /companies/{ticker}` returns the assessment history.
 - MCP tool `get_relationship_assessment(ticker)` (latest + previous row); the synthesis prompt in Phase 3 must cover it in its own report section.
@@ -49,7 +50,7 @@ Open decisions are listed in `fase2.md` §6. Steps marked **(author)** are built
 - **Depends on:** D2.9.
 
 ## 2.9 MCP server
-- `backend/mcp_server.py` (official `mcp` SDK, streamable HTTP mounted at `/mcp`): `get_review_context` (stores `gold_snapshot`), `get_module_results`, `search_past_insights`.
+- `backend/mcp_server.py` (official `mcp` SDK, streamable HTTP mounted at `/mcp`): `get_review_context` (stores `gold_snapshot`), `get_module_results`, `search_past_insights`, `get_relationship_assessment` (latest + previous row, `null` when none; D2.23).
 - **Verify:** test with an MCP client session: tool list, each tool's output shape, secret required.
 
 ## 2.10 Digest and decisions
