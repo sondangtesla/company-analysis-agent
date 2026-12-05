@@ -7,13 +7,13 @@
         "height": 300,
         "width": 380
       },
-      "id": "84a0b03e-8e68-4b79-bc58-c685e25b43b2",
+      "id": "13e241d6-3ad8-48cc-80c1-8ec600be0800",
       "name": "Setup notes",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -420,
-        -260
+        0,
+        0
       ]
     },
     {
@@ -27,15 +27,18 @@
         },
         "documentId": {
           "__rl": true,
-          "value": "",
-          "mode": "list"
+          "value": "1x6laTt_QaQB1zk44byRs6GEBQHoOmN36Efac_exsF48",
+          "mode": "list",
+          "cachedResultName": "Counterparty Risk Intake",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1x6laTt_QaQB1zk44byRs6GEBQHoOmN36Efac_exsF48/edit?usp=drivesdk"
         },
         "sheetName": {
           "__rl": true,
-          "value": "",
-          "mode": "list"
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "watchlist_intake",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1x6laTt_QaQB1zk44byRs6GEBQHoOmN36Efac_exsF48/edit#gid=0"
         },
-        "event": "anyUpdate",
         "options": {
           "columnsToWatch": [
             "ticker",
@@ -48,49 +51,65 @@
           ]
         }
       },
-      "id": "a04c86df-8c40-46ca-8b41-764d0f455701",
+      "id": "aeeb89e4-26c6-4d4e-b239-5fa3a4fae416",
       "name": "Watchlist changed",
       "type": "n8n-nodes-base.googleSheetsTrigger",
       "typeVersion": 1,
       "position": [
-        0,
-        0
-      ]
+        416,
+        256
+      ],
+      "credentials": {
+        "googleSheetsTriggerOAuth2Api": {
+          "id": "h4WXlDay0vAbCg2Y",
+          "name": "Google Sheets Trigger account"
+        }
+      }
     },
     {
       "parameters": {},
-      "id": "92d7546a-0bc7-4cd4-a478-6d48b8957e82",
+      "id": "13d1b412-df78-41ad-a496-f98db95d9eec",
       "name": "Manual run",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "position": [
-        0,
-        300
+        416,
+        560
       ]
     },
     {
       "parameters": {
-        "operation": "read",
         "documentId": {
           "__rl": true,
-          "value": "",
-          "mode": "list"
+          "value": "1x6laTt_QaQB1zk44byRs6GEBQHoOmN36Efac_exsF48",
+          "mode": "list",
+          "cachedResultName": "Counterparty Risk Intake",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1x6laTt_QaQB1zk44byRs6GEBQHoOmN36Efac_exsF48/edit?usp=drivesdk"
         },
         "sheetName": {
           "__rl": true,
-          "value": "",
-          "mode": "list"
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "watchlist_intake",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1x6laTt_QaQB1zk44byRs6GEBQHoOmN36Efac_exsF48/edit#gid=0"
         },
         "options": {}
       },
-      "id": "dae01c47-207e-4a21-99a8-c580c0609eca",
+      "id": "8550abc0-6c4c-4fb3-a472-91d77613aa24",
       "name": "Read watchlist tab",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        220,
-        200
-      ]
+        640,
+        464
+      ],
+      "executeOnce": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "j4xZTVh4sDqhSGXs",
+          "name": "Google Sheets account"
+        }
+      }
     },
     {
       "parameters": {
@@ -128,13 +147,13 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "8c60984b-046e-4dc0-95f9-26873a56d4c8",
+      "id": "6fa199c3-1b06-4e55-a871-761d13476377",
       "name": "Unprocessed watchlist rows",
       "type": "n8n-nodes-base.filter",
       "typeVersion": 2.2,
       "position": [
-        440,
-        200
+        864,
+        464
       ]
     },
     {
@@ -149,16 +168,16 @@
             }
           ]
         },
-        "options": {},
-        "includeOtherFields": true
+        "includeOtherFields": true,
+        "options": {}
       },
-      "id": "264ca0fe-da68-4708-ace3-914d86691344",
+      "id": "dd2b822e-4880-4072-9d2e-65f74db976f9",
       "name": "Add sheet_row (watchlist)",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        660,
-        0
+        1088,
+        256
       ]
     },
     {
@@ -167,47 +186,53 @@
         "destinationFieldName": "rows",
         "options": {}
       },
-      "id": "9a0f85c1-5be6-467d-bba1-7a38a045e1ea",
+      "id": "c4b9ebea-c15f-4996-a647-0957b25e499d",
       "name": "Collect watchlist rows",
       "type": "n8n-nodes-base.aggregate",
       "typeVersion": 1,
       "position": [
-        880,
-        0
+        1296,
+        256
       ]
     },
     {
       "parameters": {
         "method": "POST",
         "url": "={{ $env.FASTAPI_BASE_URL }}/watchlist",
-        "options": {},
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ rows: $json.rows }) }}"
+        "jsonBody": "={{ JSON.stringify({ rows: $json.rows }) }}",
+        "options": {}
       },
-      "id": "ce5b4915-7f86-47a0-8697-d06e30f651e3",
+      "id": "0cbfe0fa-eb0f-4752-bc63-c1a444b2dc95",
       "name": "POST /watchlist",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1100,
-        0
-      ]
+        1520,
+        256
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "iEyhtKjY6jUwamgR",
+          "name": "FastAPI secret"
+        }
+      }
     },
     {
       "parameters": {
         "fieldToSplitOut": "results",
         "options": {}
       },
-      "id": "2b510483-68b2-439a-9b56-fcec97d58209",
+      "id": "a2d00c7b-741d-4426-a44b-59940856f7c8",
       "name": "Watchlist results",
       "type": "n8n-nodes-base.splitOut",
       "typeVersion": 1,
       "position": [
-        1320,
-        -100
+        1744,
+        160
       ]
     },
     {
@@ -242,13 +267,13 @@
         },
         "options": {}
       },
-      "id": "8285dccf-2d73-4339-ae7f-b9c551a16efc",
+      "id": "2e341f7e-54b9-4d46-ba2d-a2f08157bef2",
       "name": "Watchlist write-back fields",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        1540,
-        -100
+        1968,
+        160
       ]
     },
     {
@@ -256,13 +281,17 @@
         "operation": "update",
         "documentId": {
           "__rl": true,
-          "value": "",
-          "mode": "list"
+          "value": "1x6laTt_QaQB1zk44byRs6GEBQHoOmN36Efac_exsF48",
+          "mode": "list",
+          "cachedResultName": "Counterparty Risk Intake",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1x6laTt_QaQB1zk44byRs6GEBQHoOmN36Efac_exsF48/edit?usp=drivesdk"
         },
         "sheetName": {
           "__rl": true,
-          "value": "",
-          "mode": "list"
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "watchlist_intake",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1x6laTt_QaQB1zk44byRs6GEBQHoOmN36Efac_exsF48/edit#gid=0"
         },
         "columns": {
           "mappingMode": "autoMapInputData",
@@ -270,18 +299,128 @@
           "matchingColumns": [
             "row_number"
           ],
-          "schema": []
+          "schema": [
+            {
+              "id": "ticker",
+              "displayName": "ticker",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "company_name",
+              "displayName": "company_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "relationship_status",
+              "displayName": "relationship_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "evaluation_purpose",
+              "displayName": "evaluation_purpose",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "deal_value",
+              "displayName": "deal_value",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "report_location",
+              "displayName": "report_location",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "analysis_modules",
+              "displayName": "analysis_modules",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "intake_status",
+              "displayName": "intake_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "intake_message",
+              "displayName": "intake_message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "processed_at",
+              "displayName": "processed_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
         },
         "options": {}
       },
-      "id": "bbc8301c-5f20-41cd-8c7a-3bde38f8b388",
+      "id": "689f87d9-f437-4097-b071-abfc4bcd32ac",
       "name": "Write back watchlist",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        1760,
-        -100
-      ]
+        2176,
+        160
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "j4xZTVh4sDqhSGXs",
+          "name": "Google Sheets account"
+        }
+      }
     },
     {
       "parameters": {
@@ -297,13 +436,13 @@
         },
         "options": {}
       },
-      "id": "f023b3b0-c7b6-4ebf-86b3-e93f8acd69c2",
+      "id": "56f40c70-bc9a-4026-894e-15a9b6d57212",
       "name": "New tickers",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        1320,
-        100
+        1744,
+        368
       ]
     },
     {
@@ -331,41 +470,46 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "43bf9210-71b1-45cf-8e98-fbd71973ef3c",
+      "id": "5916e457-142a-4f9c-92d1-17cdfc4be1b0",
       "name": "Any new ticker?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1540,
-        100
+        1968,
+        368
       ]
     },
     {
       "parameters": {
         "method": "POST",
         "url": "={{ $env.FASTAPI_BASE_URL }}/pipeline/run",
-        "options": {
-          "response": {
-            "response": {
-              "fullResponse": false,
-              "neverError": true
-            }
-          }
-        },
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ trigger: 'intake', tickers: $json.tickers }) }}"
+        "jsonBody": "={{ JSON.stringify({ trigger: 'intake', tickers: $json.tickers }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
       },
-      "id": "6e8cb45b-dc93-4070-ba54-538bc4c319bc",
+      "id": "b70bdcb3-68ee-4115-a554-60d433bc4097",
       "name": "Run pipeline for new tickers",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1760,
-        100
-      ]
+        2176,
+        368
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "iEyhtKjY6jUwamgR",
+          "name": "FastAPI secret"
+        }
+      }
     },
     {
       "parameters": {
@@ -378,15 +522,18 @@
         },
         "documentId": {
           "__rl": true,
-          "value": "",
-          "mode": "list"
+          "value": "1x6laTt_QaQB1zk44byRs6GEBQHoOmN36Efac_exsF48",
+          "mode": "list",
+          "cachedResultName": "Counterparty Risk Intake",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1x6laTt_QaQB1zk44byRs6GEBQHoOmN36Efac_exsF48/edit?usp=drivesdk"
         },
         "sheetName": {
           "__rl": true,
-          "value": "",
-          "mode": "list"
+          "value": 514429171,
+          "mode": "list",
+          "cachedResultName": "relationship_assessment",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1x6laTt_QaQB1zk44byRs6GEBQHoOmN36Efac_exsF48/edit#gid=514429171"
         },
-        "event": "anyUpdate",
         "options": {
           "columnsToWatch": [
             "ticker",
@@ -400,38 +547,54 @@
           ]
         }
       },
-      "id": "622c9b43-31d6-4b7a-b1e0-f9b022233346",
+      "id": "f900ceae-a77f-4fd0-9fa7-856670d68822",
       "name": "Assessment changed",
       "type": "n8n-nodes-base.googleSheetsTrigger",
       "typeVersion": 1,
       "position": [
-        0,
-        600
-      ]
+        416,
+        864
+      ],
+      "credentials": {
+        "googleSheetsTriggerOAuth2Api": {
+          "id": "h4WXlDay0vAbCg2Y",
+          "name": "Google Sheets Trigger account"
+        }
+      }
     },
     {
       "parameters": {
-        "operation": "read",
         "documentId": {
           "__rl": true,
-          "value": "",
-          "mode": "list"
+          "value": "1x6laTt_QaQB1zk44byRs6GEBQHoOmN36Efac_exsF48",
+          "mode": "list",
+          "cachedResultName": "Counterparty Risk Intake",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1x6laTt_QaQB1zk44byRs6GEBQHoOmN36Efac_exsF48/edit?usp=drivesdk"
         },
         "sheetName": {
           "__rl": true,
-          "value": "",
-          "mode": "list"
+          "value": 514429171,
+          "mode": "list",
+          "cachedResultName": "relationship_assessment",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1x6laTt_QaQB1zk44byRs6GEBQHoOmN36Efac_exsF48/edit#gid=514429171"
         },
         "options": {}
       },
-      "id": "c0e5bf65-2c69-4b89-9c75-44238dbd3a9c",
+      "id": "53624e7b-a0e9-4060-8c89-fe0debde95da",
       "name": "Read assessment tab",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        220,
-        400
-      ]
+        640,
+        656
+      ],
+      "executeOnce": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "j4xZTVh4sDqhSGXs",
+          "name": "Google Sheets account"
+        }
+      }
     },
     {
       "parameters": {
@@ -469,13 +632,13 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "a131d13e-2cc4-4a4d-b395-2218d53a6bc7",
+      "id": "c9dc21bc-eed9-4b35-9ebe-9181c8220f26",
       "name": "Unprocessed assessment rows",
       "type": "n8n-nodes-base.filter",
       "typeVersion": 2.2,
       "position": [
-        440,
-        400
+        864,
+        656
       ]
     },
     {
@@ -490,16 +653,16 @@
             }
           ]
         },
-        "options": {},
-        "includeOtherFields": true
+        "includeOtherFields": true,
+        "options": {}
       },
-      "id": "b739c5bb-fa09-4a97-8954-f33ef2cf15dc",
+      "id": "f2a1e6e0-a351-4a72-8c84-f2fa0f5df0dc",
       "name": "Add sheet_row (assessment)",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        660,
-        600
+        1088,
+        864
       ]
     },
     {
@@ -508,47 +671,53 @@
         "destinationFieldName": "rows",
         "options": {}
       },
-      "id": "06a7d816-8778-4c62-b439-a12a5b568f75",
+      "id": "2ac183e9-4130-4dbe-a45b-f5aef8dcf4e6",
       "name": "Collect assessment rows",
       "type": "n8n-nodes-base.aggregate",
       "typeVersion": 1,
       "position": [
-        880,
-        600
+        1296,
+        864
       ]
     },
     {
       "parameters": {
         "method": "POST",
         "url": "={{ $env.FASTAPI_BASE_URL }}/relationship-assessments",
-        "options": {},
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ rows: $json.rows }) }}"
+        "jsonBody": "={{ JSON.stringify({ rows: $json.rows }) }}",
+        "options": {}
       },
-      "id": "c4eb583e-6a3d-448b-aaeb-18837c9d8abc",
+      "id": "f70e97d3-767b-487c-bbe9-c06d18d4f23c",
       "name": "POST /relationship-assessments",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1100,
-        600
-      ]
+        1520,
+        864
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "iEyhtKjY6jUwamgR",
+          "name": "FastAPI secret"
+        }
+      }
     },
     {
       "parameters": {
         "fieldToSplitOut": "results",
         "options": {}
       },
-      "id": "d9e003cd-21b3-42af-8cd1-9e9e3be402de",
+      "id": "c52d3824-49f0-4ec7-ac3a-c36b29a32bd4",
       "name": "Assessment results",
       "type": "n8n-nodes-base.splitOut",
       "typeVersion": 1,
       "position": [
-        1320,
-        600
+        1744,
+        864
       ]
     },
     {
@@ -583,13 +752,13 @@
         },
         "options": {}
       },
-      "id": "bf19532f-a17f-43aa-914b-8d4693829f65",
+      "id": "cb91d304-da67-4535-bb2e-247f09ff4d20",
       "name": "Assessment write-back fields",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        1540,
-        600
+        1968,
+        864
       ]
     },
     {
@@ -597,13 +766,17 @@
         "operation": "update",
         "documentId": {
           "__rl": true,
-          "value": "",
-          "mode": "list"
+          "value": "1x6laTt_QaQB1zk44byRs6GEBQHoOmN36Efac_exsF48",
+          "mode": "list",
+          "cachedResultName": "Counterparty Risk Intake",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1x6laTt_QaQB1zk44byRs6GEBQHoOmN36Efac_exsF48/edit?usp=drivesdk"
         },
         "sheetName": {
           "__rl": true,
-          "value": "",
-          "mode": "list"
+          "value": 514429171,
+          "mode": "list",
+          "cachedResultName": "relationship_assessment",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1x6laTt_QaQB1zk44byRs6GEBQHoOmN36Efac_exsF48/edit#gid=514429171"
         },
         "columns": {
           "mappingMode": "autoMapInputData",
@@ -611,26 +784,157 @@
           "matchingColumns": [
             "row_number"
           ],
-          "schema": []
+          "schema": [
+            {
+              "id": "ticker",
+              "displayName": "ticker",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "period",
+              "displayName": "period",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "payment_timeliness",
+              "displayName": "payment_timeliness",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "delivery_quality",
+              "displayName": "delivery_quality",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "incident_count",
+              "displayName": "incident_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "previous_conditions_met",
+              "displayName": "previous_conditions_met",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "notes",
+              "displayName": "notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "assessor",
+              "displayName": "assessor",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "intake_status",
+              "displayName": "intake_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "intake_message",
+              "displayName": "intake_message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "processed_at",
+              "displayName": "processed_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
         },
         "options": {}
       },
-      "id": "1f38a490-aed5-4b57-9a13-b22b0d4350fa",
+      "id": "a6652111-5eac-4fc2-b3d6-f5585b4e6423",
       "name": "Write back assessments",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        1760,
-        600
-      ]
+        2176,
+        864
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "j4xZTVh4sDqhSGXs",
+          "name": "Google Sheets account"
+        }
+      }
     }
   ],
+  "pinData": {},
   "connections": {
     "Watchlist changed": {
       "main": [
         [
           {
-            "node": "Add sheet_row (watchlist)",
+            "node": "Read watchlist tab",
             "type": "main",
             "index": 0
           }
@@ -761,7 +1065,7 @@
       "main": [
         [
           {
-            "node": "Add sheet_row (assessment)",
+            "node": "Read assessment tab",
             "type": "main",
             "index": 0
           }
@@ -846,11 +1150,24 @@
       ]
     }
   },
-  "pinData": {},
+  "active": true,
   "settings": {
     "executionOrder": "v1",
-    "timezone": "Asia/Jakarta"
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "EGivLPbkGBnCMRg8",
+    "timezone": "Asia/Jakarta",
+    "callerPolicy": "workflowsFromSameOwner",
+    "executionTimeout": -1,
+    "availableInMCP": false,
+    "redactCallerExecutions": true
   },
-  "active": false,
+  "versionId": "6bd7de52-21b7-4865-8214-028cc4f805fd",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "5cd5ba21dae178406837e5194e9319cfcb86a9d8ec789c61b5fa701b166a4ced"
+  },
+  "nodeGroups": [],
+  "id": "xSHUZuBi9qfTvUKJ",
   "tags": []
 }

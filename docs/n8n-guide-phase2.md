@@ -6,14 +6,15 @@ Build order: **WF-D first** (the other two point to it as their error workflow),
 
 ## Quick path: import the prepared workflows
 
-Ready-made drafts are in `n8n/workflows/` (`wf_d_errors.json`, `wf_b_daily_pipeline.json`, `wf_a_intake.json`). They contain no credentials and no spreadsheet IDs. After §0 below:
+The files in `n8n/workflows/` (`wf_d_errors.json`, `wf_b_daily_pipeline.json`, `wf_a_intake.json`) are the author's tested exports (2026-12-05). They contain credential names and IDs and the intake spreadsheet ID, but no secrets; on another n8n instance the credentials and the spreadsheet must be selected again. After §0 below:
 
 1. n8n → **Workflows → Create Workflow → ⋯ → Import from File**, choose the file. Repeat for each file, WF-D first.
 2. Follow the yellow **Setup notes** sticky note in each workflow:
    - select the credentials (Header Auth `FastAPI secret`, Gmail, Google Sheets, Google Sheets Trigger);
    - in WF-A pick the spreadsheet and tab in the two triggers, the two Read nodes and the two Write back nodes, and check *Column to match on* = `row_number` in the Write back nodes;
    - **Settings → Error Workflow** = `WF-D Errors` in WF-B and WF-A.
-3. Save, run the **Verify** steps of each section below, then activate.
+   - after picking a spreadsheet and tab in a Write back node, check that *Mapping Column Mode* is still **Map Automatically**: n8n reloads the columns when the sheet changes and can switch the mode, which ends in "The 'Column to Match On' parameter is required".
+3. Save, run the **Verify** steps of each section below, then **Publish** (n8n 3.x has a Publish button instead of the old Active toggle; triggers only poll once the workflow is published).
 4. Export the adjusted workflows back to the same files (⋯ → Download) so the review sees what really runs.
 
 The drafts use only native nodes (no Code node), following the rule "native nodes for fixed steps; a Code node only when no native node can do it". The Google Sheets Trigger needs its own credential type (*Google Sheets Trigger OAuth2 API*).
@@ -51,6 +52,9 @@ Check `http://localhost:8000/health`: `webhook_secret_configured` must be `true`
 | `FastAPI secret` | **Header Auth** | Name `X-Webhook-Secret`, Value = the `WEBHOOK_SHARED_SECRET` value |
 | `Google Sheets` | Google Sheets OAuth2 API | your Google account |
 | `Gmail` | Gmail OAuth2 API | your Google account |
+| `Google Sheets Trigger` | Google Sheets Trigger OAuth2 API | your Google account (the trigger node needs its own credential type) |
+
+The three Google credentials use one OAuth client of a Google Cloud project with the Gmail, Sheets and Drive APIs enabled (the trigger reads Drive revisions). While the consent screen is in *Testing*, add your Gmail as a test user (otherwise "Access blocked: … has not completed the Google verification process") and expect the refresh token to expire after about 7 days; publishing the app as *In production* without verification removes that limit. Use a real Gmail account, not a temporary address.
 
 Every HTTP Request node that **writes** to FastAPI uses *Authentication: Generic Credential Type → Header Auth → FastAPI secret*. GET requests need no credential.
 
@@ -113,8 +117,9 @@ Name: `WF-A Intake`. Settings → Error Workflow: `WF-D Errors`. Two branches wi
 
 | # | Node | Settings |
 |---|---|---|
-| A1 | **Google Sheets Trigger** `Watchlist changed` | Poll every minute; spreadsheet + tab `watchlist_intake`; Trigger On *Row Added or Updated*; Columns to Watch: the seven user columns (**not** `intake_status`, `intake_message`, `processed_at`, otherwise the write-back triggers the workflow again) |
-| A1b | **Manual Trigger** `Manual run` → **Google Sheets** `Read watchlist tab` | *Get Row(s)* from `watchlist_intake` |
+| A1 | **Google Sheets Trigger** `Watchlist changed` | Poll every minute; spreadsheet + tab `watchlist_intake`; Trigger On *Row Added or Updated*; Columns to Watch: the seven user columns (**not** `intake_status`, `intake_message`, `processed_at`, otherwise the write-back triggers the workflow again). Output goes to A1b, **not** straight to A2 (see the note below) |
+| A1a | **Manual Trigger** `Manual run` | also goes to A1b |
+| A1b | **Google Sheets** `Read watchlist tab` | *Get Row(s)* from `watchlist_intake`; Settings → **Execute Once** on (the trigger can emit several items; the tab is read once) |
 | A1c | **Filter** `Unprocessed watchlist rows` | `ticker` is not empty **and** `processed_at` is empty |
 | A2 | **Edit Fields (Set)** `Add sheet_row (watchlist)` | `sheet_row` = `{{ $json.row_number }}`, *Include Other Input Fields* on |
 | A3 | **Aggregate** `Collect watchlist rows` | *All Item Data* into field `rows` (one request for all rows) |
@@ -130,12 +135,14 @@ The API ignores the extra sheet columns (`row_number`, `intake_status`, ...) and
 
 ### 3.2 Branch B: `relationship_assessment`
 
-Same nodes, named `... (assessment)` / `... assessment ...`: trigger `Assessment changed` (Columns to Watch: `ticker, period, payment_timeliness, delivery_quality, incident_count, previous_conditions_met, notes, assessor`), `Read assessment tab` + Filter for the manual run, Set `sheet_row`, Aggregate, **POST `/relationship-assessments`**, Split Out `results`, Set the four write-back fields, Update Row on `relationship_assessment`. No pipeline run after an assessment: FastAPI opens the `relationship_concern` event directly.
+Same nodes, named `... (assessment)` / `... assessment ...`: trigger `Assessment changed` (Columns to Watch: `ticker, period, payment_timeliness, delivery_quality, incident_count, previous_conditions_met, notes, assessor`) and `Manual run` → `Read assessment tab` (Execute Once) → Filter, Set `sheet_row`, Aggregate, **POST `/relationship-assessments`**, Split Out `results`, Set the four write-back fields, Update Row on `relationship_assessment`. No pipeline run after an assessment: FastAPI opens the `relationship_concern` event directly.
 
-**Note on edits:** editing a user column of a processed row triggers the workflow again. For the watchlist this updates the row (idempotent). For assessments it stores a **new** assessment (append-only, D2.20), and a poor row opens another event. Prefer adding a new row over editing an old one.
+**Why the trigger only signals a change:** the Google Sheets Trigger (n8n 3.4.4) builds its output with `cell || ''`, so a cell holding `0` arrives as an empty string. `incident_count = 0`, the most common value for a healthy partner, was then rejected by the API. *Get Row(s)* returns `0` correctly, so both triggers feed the Read node and the Filter decides what is new (found and changed 2026-12-05).
+
+**Note on edits:** a row whose `processed_at` is filled is not sent again, even when a user column is edited. To resubmit a row, clear `intake_status`, `intake_message` and `processed_at`, then use **Manual run** (clearing these columns does not fire the trigger, because they are not watched). For assessments a resubmitted row is stored as a **new** assessment (append-only, D2.20) and a poor row opens another event; prefer adding a new row over editing an old one.
 
 **Verify (step 2.12):**
-1. Add a row `BBCA` (candidate) to `watchlist_intake`: within a minute it reads `added`, and a pipeline run starts.
+1. Add a row `BBCA` (candidate) to `watchlist_intake`, starting in column A, for example `BBCA | PT Bank Central Asia Tbk | candidate | Minority Investment | 150000000000`: within a minute it reads `added`, and a pipeline run starts.
 2. Add a row `XXXX`: `invalid_ticker`.
 3. Import the three template rows in `relationship_assessment`: EXCL and JSMR `added` with an event in the message, TLKM `added`; then add a row for `AKRA` (a candidate): `error`.
 4. `GET /watchlist`: EXCL suggests `L1,L2,L3`, JSMR `L1,L2`.
@@ -151,4 +158,4 @@ Export the three workflows (⋯ → Download) to:
 - `n8n/workflows/wf_b_daily_pipeline.json`
 - `n8n/workflows/wf_a_intake.json`
 
-Credentials are not included in exports; check the files contain no secret before committing. I review the JSON and record the notes in the phase report.
+Exports contain credential names and IDs but not the credential values; still check the files contain no secret before committing. I review the JSON and record the notes in the phase report (done for Phase 2: `docs/implementation-log.md`).

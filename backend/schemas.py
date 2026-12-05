@@ -301,6 +301,10 @@ class BatchStatusIn(BaseModel):
     error_message: Optional[str] = Field(None, max_length=4000)
 
 
+class ExecutionFailedIn(BaseModel):
+    error_message: Optional[str] = Field(None, max_length=4000)
+
+
 class FailureIn(BaseModel):
     error_message: str = Field(..., min_length=1, max_length=4000)
     step: Optional[str] = Field(None, description="e.g. web_research, document_analysis, synthesis")
@@ -358,7 +362,6 @@ class WebResearchOut(StrictModel):
     insights: list[L2Insight]
     main_themes: list[str] = Field(..., min_length=1)
     overall_tone: str = Field(..., min_length=1, max_length=300, description="One line")
-    price_news_correlation: Optional[str] = None
     llm_usage: Optional[list[LlmUsageIn]] = None
 
     @model_validator(mode="after")
@@ -484,6 +487,8 @@ class AssessmentOut(StrictModel):
     quant_analysis: Optional[str] = None
     relationship_assessment: Optional[str] = Field(
         None, description="Partner reviews: section on the internal relationship assessment (D2.23)")
+    price_news_correlation: Optional[str] = Field(
+        None, description="L2: price-news correlation written from the event study (D3.9)")
     recommendation: str
     recommended_conditions: list[str] = Field(default_factory=list)
     llm_usage: Optional[list[LlmUsageIn]] = None
@@ -498,7 +503,7 @@ class AssessmentOut(StrictModel):
     def _modules(cls, v: Any) -> list[str]:
         return parse_modules(v) or []
 
-    @field_validator("quant_analysis", "relationship_assessment", mode="before")
+    @field_validator("quant_analysis", "relationship_assessment", "price_news_correlation", mode="before")
     @classmethod
     def _blank(cls, v: Any) -> Any:
         return _blank_to_none(v)
@@ -519,6 +524,12 @@ class AssessmentOut(StrictModel):
             self.recommended_conditions = []
         if "L1" in self.modules and not self.quant_analysis:
             raise ValueError("quant_analysis is required when L1 is selected")
+        if "L2" in self.modules:
+            if not self.price_news_correlation:
+                raise ValueError("price_news_correlation is required when L2 is selected (use the event study from "
+                                 "get_module_results)")
+        else:
+            self.price_news_correlation = None
         if self.review_type == "partner" and not self.relationship_assessment:
             raise ValueError("relationship_assessment is required for partner reviews "
                              "(state that no internal assessment is available when there is none)")

@@ -19,6 +19,7 @@ def assessment(**overrides):
             "risk_level": "HIGH", "headline": "Leverage naik, pembayaran terlambat",
             "risk_summary_reason": "Ringkasan.", "key_changes": ["DER naik ke 2.4"],
             "quant_analysis": "Analisis kuantitatif.", "relationship_assessment": "Pembayaran terlambat 45 hari.",
+            "price_news_correlation": "Berita negatif diikuti penurunan harga.",
             "recommendation": "CONTINUE_WITH_CONDITIONS", "recommended_conditions": ["Jaminan pembayaran"]}
     return {**base, **overrides}
 
@@ -212,3 +213,12 @@ def test_decision_needs_a_target():
     with pytest.raises(ValidationError, match="review_id or a ticker"):
         DecisionIn.model_validate({"final_decision": "continue"})
     assert DecisionIn.model_validate({"ticker": "EXCL", "final_decision": "continue"}).final_decision == "CONTINUE"
+
+
+def test_price_news_correlation_required_with_l2_only():
+    with pytest.raises(ValidationError, match="price_news_correlation"):
+        AssessmentOut.model_validate(assessment(price_news_correlation="  "))
+    out = AssessmentOut.model_validate(assessment(modules=["L1"]))
+    assert out.price_news_correlation is None
+    with pytest.raises(ValidationError):
+        WebResearchOut.model_validate(web(["https://news.example.com/a"] * 3, price_news_correlation="x"))

@@ -81,3 +81,61 @@ Mismatch worth noting: WIKA's risk aspect scores 100 and its price aspect 68.9, 
 - Real-data run (Neon main): 13 tickers `succeeded`. Zones: distress GOTO (−7.58), WIKA (1.52), EXCL (2.61); grey JSMR (4.20), UNVR (4.64); the rest safe. `new_high_financial_flag` events opened for GOTO, WIKA and EXCL, as announced when the decision was taken. EXCL's suggestion moved from `weak_fundamentals` to `L1,L2,L3` (`change_detected`).
 - Interpretations: working capital falls back to current assets − current liabilities and EBIT to operating income when yfinance has no such row; the beta window follows the stock's own trading dates.
 - Limitation: WIKA (suspended) shows beta 0 and a relative drawdown of +27 points ("better than IHSG"); same cause as Finding F1.5.
+
+## Phase 2: Review Backend + First n8n Workflows, 2026-12-05
+
+### Done
+
+- **Decisions:** D2.1–D2.23 approved 2026-12-05 (`implementation/fase2.md` §6). `SPEC.md` updated after approval: §4.1 (assessment tab), §4.8 (`relationship_concern`), §5.1, §5.5, §5.7, §5.8, §7, §8, §9, §11.
+- **Relationship assessment (2.4b):** template `n8n/templates/relationship_assessment_template.csv` (fictitious EXCL/JSMR/TLKM rows) and import guide `docs/guide-relationship-assessment-sheet.md`; `backend/relationship.py` (concern rule, per-row validation, event in the same transaction); `POST /relationship-assessments`; history on `GET /companies/{ticker}`.
+- **Migration `005_review_backend.sql`:** `ops.relationship_assessments`, `relationship_concern` in the event-type check, `abnormal_return_t1`, `abnormal_return_t5`, `beta_used` in `rag.news_event_returns`. Applied to the test branch and to Neon main.
+- **Review backend:** `schemas.py` rewritten (strict AI-output models, `extra="forbid"`); `news.py` (article storage, XIDX after-close rule, event study with market-model abnormal returns, D1.24); `insights.py` (OpenAI `text-embedding-3-small`, 1536 dims, earlier-reviews-only search); `reviews.py` (batches, dispatch and redispatch, status, module outputs, figure checks, assessment, failure, decisions); `digest.py` (Indonesian HTML, FYI group); `security.py` (`X-Webhook-Secret`, constant-time compare, 503 when unset, 401 when wrong).
+- **MCP server:** `mcp_server.py` with four tools (`get_review_context`, `get_module_results`, `search_past_insights`, `get_relationship_assessment`) at `/mcp`, streamable HTTP (stateless, JSON responses), behind the shared secret.
+- **Clean-up:** `agent.py`, `analytics.py`, `ingestion.py`, `backend/chroma_db` and the old libraries removed; `docker-compose.yml` and `.env.example` updated (Tally comment and `mcp-gateway` removed; n8n gets `TAVILY_API_KEY`, `GEMINI_API_KEY`, `DIGEST_RECIPIENT`).
+- **Tests:** 169 unit tests (also inside Docker) and 20 integration tests pass (relationship assessments, batch rules and dispatch, failed batch, full flow, terminate / do-not-proceed, L3 gap, earlier-only insight search, MCP over HTTP).
+- **n8n:** importable drafts for WF-D, WF-B and WF-A (native nodes only), node guide `docs/n8n-guide-phase2.md`; the author imported, configured, tested, published and exported them back to `n8n/workflows/`.
+- **Docs:** `docs/cheatsheet.md` gained the secret set-up (read from `.env`), the assessment and review commands and a commit routine.
+
+### Author checks (n8n, 2026-12-05)
+
+| Check | Result |
+|---|---|
+| WF-B Manual run | Ended in `Done` after one 30 s wait (execution 31 s) |
+| WF-A assessment template rows | EXCL `added` + HIGH event, JSMR `added` + MEDIUM event, TLKM `added` (after the routing fix below) |
+| WF-A `BBCA` (candidate) by trigger | `added`, pipeline run started; score 83.75 `healthy`, suggestion `L1,L2,L3` |
+| WF-A `XXXX` by trigger | `invalid_ticker` ("no price history for the last month") |
+| WF-A `AKRA` assessment | `error` ("AKRA.JK is candidate; only active partners can be assessed") |
+| `GET /watchlist` | EXCL `L1,L2,L3`, JSMR `L1,L2` |
+| WF-D alert | Workflow published and set as error workflow of WF-A and WF-B; **no WF-D execution was recorded at review time**, so the alert email is not yet observed (open item) |
+
+### Review notes on the exported workflows
+
+1. **Native nodes only** (Schedule/Manual/Sheets triggers, HTTP Request, IF, Switch, Filter, Set, Aggregate, Split Out, Wait, Stop and Error, Gmail); no Code node. Structure matches the guide.
+2. **No secrets:** no `.env` value and no email address in the files. They contain credential names and IDs, the instance ID and the intake spreadsheet ID; none grants access, but another n8n instance must select its own credentials and sheet.
+3. **WF-A routing changed after testing:** both Google Sheets Triggers now feed the Read node (Execute Once) and the Filter instead of the Set node. Reason: the n8n 3.4.4 trigger builds rows with `cell || ''`, so `0` arrives as an empty string, and TLKM's `incident_count = 0` was rejected. *Get Row(s)* returns `0` correctly. The trigger is now only a change signal.
+4. **Write back nodes:** choosing the spreadsheet and tab switched *Mapping Column Mode* away from *Map Automatically* and caused "The 'Column to Match On' parameter is required". Fixed by the author; tip added to the guide.
+5. **Defaults dropped by the export:** `Wait 30 s` has no `unit`, `Send alert` no `emailType`, the Read nodes no `operation`, the triggers no `event`. n8n omits values equal to the node default; checked against the node source (Wait v1.1 defaults to seconds, Gmail to HTML, trigger to *Row Added or Updated*), and WF-B's 31 s execution confirms the wait.
+6. **Settings:** WF-A and WF-B point to WF-D as error workflow, timezone `Asia/Jakarta`; `availableInMCP` is off.
+7. **Repeated `updated` results for BBCA** came from edits under the old routing; harmless, because the watchlist upsert is idempotent.
+8. **`partial` pipeline runs** end in `Done` without an alert, as documented.
+
+### Deviations and interpretations
+
+1. `POST /watchlist` and `POST /pipeline/run` now require the shared secret (they are n8n-called write endpoints, D2.13); the cheatsheet reads the secret from `.env`.
+2. The secret reaches n8n through a Header Auth credential (`FastAPI secret`), not an environment variable.
+3. L3 figure checks against silver use a 1% tolerance (`FIGURE_MATCH_TOLERANCE`).
+4. Digest "FYI" group = partner review with `CONTINUE` and `LOW` risk; everything else needs a decision.
+5. The assessment output carries a `relationship_assessment` field, required for partner reviews (D2.23: the report states when none exists).
+6. `search_past_insights` takes an optional `review_id`, so only reviews before it are searched.
+7. Failed items are excluded from decisions and their change events are reopened.
+8. An L3 item without `report_location` is completed as a diligence gap instead of failing.
+9. MCP SDK pinned to `mcp>=2.3,<3` (`MCPServer`; FastMCP no longer exists in v2).
+10. **D2.17 amended (2026-12-05, author):** a row is unprocessed when `processed_at` is empty; an edited processed row is not resubmitted automatically. To resubmit: clear the three write-back columns and use Manual run. Reason: review note 3.
+11. Division of work: the assistant also drafts importable n8n JSON (author's request, 2026-12-05).
+
+### Open items for Phase 3
+
+- WF-D: observe one alert email (throw-away workflow as in the guide §1 Verify); add the WF-C branch (`POST /reviews/{batch_id}/status` failed).
+- `OPENAI_API_KEY` is empty; needed for embeddings before the first L2/L3 review.
+- Who writes `price_news_correlation`; `email_sent_at` on the batch.
+- Google OAuth app in *Testing*: refresh tokens expire after about 7 days. Publish it as *In production* or sign in again before the demo.

@@ -56,10 +56,10 @@ The example rows are fictitious demo data, not real assessments of these compani
 
 ## 4. Editing and resubmitting
 
-- The table is append-only: editing a processed row and clearing `processed_at` sends it again as a **new** assessment; the newest row for a ticker wins.
+- A row whose `processed_at` is filled is not sent again, even after an edit. To resubmit it, clear `intake_status`, `intake_message` and `processed_at` and run WF-A with **Manual run**; it is stored as a **new** assessment (append-only), and the newest row for a ticker wins.
 - To correct a mistake, prefer a new row with the same ticker and period.
 - Rows for candidates, terminated or unknown tickers come back with `intake_status = error`.
 
 ## 5. After import
 
-Leave `intake_status`, `intake_message` and `processed_at` empty; WF-A fills them. The tab is read by WF-A once the Phase 2 endpoint exists (guide for WF-A follows in step 2.12).
+Leave `intake_status`, `intake_message` and `processed_at` empty; WF-A fills them within about a minute (Google Sheets Trigger) or at once with **Manual run** (`docs/n8n-guide-phase2.md` §3.2).

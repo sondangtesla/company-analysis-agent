@@ -185,6 +185,7 @@ PAST_INSIGHTS_TOP_K: int = 5
 RELATIONSHIP_POOR_SCORE_MAX: int = 2       # payment timeliness / delivery quality at or below -> MEDIUM
 RELATIONSHIP_INCIDENTS_MIN: int = 3        # incident count at or above -> MEDIUM
 FIGURE_MATCH_TOLERANCE: float = 0.01       # L3 report figure vs yfinance: |difference| <= 1% counts as a match
+REVIEW_TIMEOUT_MINUTES: int = int(_env("REVIEW_TIMEOUT_MINUTES") or "60")  # processing part of a batch (D3.8)
 
 # ---------------------------------------------------------------------------
 # API

@@ -1,7 +1,7 @@
 # Phase 3: n8n Review Workflow (Workflow 2, orchestration and agents)
 
-**Status:** Planned. The open decisions in §6 are asked at the start of the phase.
-**Planned window:** 8–11 Dec 2026
+**Status:** In progress. Decisions D3.1–D3.17 approved 2026-12-05 (§6).
+**Planned window:** 9–12 Dec 2026 (as in `STATUS.md`)
 **Sources:** `SPEC.md` §3, §5 · `keputusan_awal_architecture.md` §4 and Change Log (2026-11-27 n8n-first entry, 2026-12-02 entries)
 
 ## 1. Goal
@@ -40,18 +40,27 @@ The dashboard (Phase 4); evaluation runs (Phase 5).
 
 `TAVILY_API_KEY` and `GEMINI_API_KEY`; a Google Cloud project with the Gemini Notebook API enabled and an OAuth credential in n8n (notebook scope, personal account that has opened notebook.google.com once); report PDFs in Google Drive for the case studies; time to build the workflows.
 
-## 6. Open Decisions
+## 6. Decisions (approved 2026-12-05)
 
-| ID | Question | Recommendation |
+| ID | Question | Decision |
 |---|---|---|
 | D3.1 | Gemini model for L3 | A Flash-class model for cost and speed; switch to a Pro-class model if page citations fail the spot check on the case studies |
-| D3.2 | OpenAI model for C1 and C3 | `gpt-4.1-mini` (current default) |
-| D3.3 | Item execution | Sequentially, one ticker at a time; a failed item does not stop the batch |
-| D3.4 | Decision form mechanism | Gmail "Send and Wait for Response" with a custom form (one dropdown per ticker); fall back to an n8n Form Trigger page linked from the email if dynamic fields prove unreliable |
+| D3.2 | OpenAI model for C1 and C3 | `gpt-4.1-mini` |
+| D3.3 | Item execution | Sequentially, one ticker at a time (Loop Over Items); a failed item does not stop the batch |
+| D3.4 | Decision form mechanism | Gmail "Send and Wait for Response" with a custom form defined as JSON from an expression (one dropdown per ticker); fall back to an n8n Form Trigger page linked from the email if the dynamic form proves unreliable |
 | D3.5 | Newest PDF in a Drive folder | The PDF with the latest `modifiedTime` |
 | D3.6 | Tavily search settings | News topic, last 60 days, up to 10 results per query; the agent may run up to 4 searches |
 | D3.7 | How Gemini Notebook sources are added | PDF via the REST upload, insights as one Markdown text source; notebook title `<ticker> review <date>` |
-| D3.8 | Review timeout | 60 minutes per batch; on timeout WF-D marks the batch `failed` |
+| D3.8 | Review timeout | 60 minutes for the processing part only (`collecting_evidence` / `running`, counted from the first `collecting_evidence` report), not the whole n8n execution, which also waits for the decision form. FastAPI marks an overdue batch `failed` when batches are read, when a batch is created and when a pipeline run starts (WF-B) |
+| D3.9 | Writer of `price_news_correlation` | C3 Synthesis: it reads the event study through `get_module_results`. The field moves from the web-research output to the assessment output and is required when L2 is selected |
+| D3.10 | `email_sent_at` | WF-C calls `POST /reviews/{batch_id}/email-sent` right before the Gmail node, so the column records when n8n started sending the digest. A Gmail failure only alerts through WF-D; the batch stays `awaiting_decision` |
+| D3.11 | WF-C branch in WF-D | WF-C sends `n8n_execution_id` with its first status report. `POST /reviews/executions/{execution_id}/failed` (shared secret) finds the batch and marks it `failed` while it is still processing. WF-D: IF workflow name is WF-C → that call → the usual alert |
+| D3.12 | Tavily tool | Native HTTP Request Tool to `https://api.tavily.com/search` with a Header Auth credential `Tavily` (Bearer); no community node |
+| D3.13 | Agent output format | No Structured Output Parser: the prompt asks for raw JSON, Pydantic validates, a 422 feeds the errors back to the agent (max 3 attempts). FastAPI strips a surrounding Markdown code fence from module outputs before parsing |
+| D3.14 | C1 or C2 failing after 3 attempts | The item is reported through `POST /reviews/items/{review_id}/failure` (step `web_research` / `document_analysis`) and C3 is skipped. A notebook failure is still tolerated |
+| D3.15 | Wait limit of the decision form | 7 days; afterwards WF-C ends without decisions and the batch stays `awaiting_decision` (decisions can then be sent from the dashboard, Phase 4) |
+| D3.16 | Google OAuth app in *Testing* | Publish the app as *In production* without verification now (personal use; click through the "unverified app" warning), so refresh tokens no longer expire after ~7 days |
+| D3.17 | Where API keys live | OpenAI, Gemini, Tavily and the Gemini Notebook OAuth are **n8n credentials**; `.env` keeps `OPENAI_API_KEY` for the FastAPI embeddings |
 
 ## 7. Acceptance Criteria
 

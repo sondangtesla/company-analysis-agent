@@ -41,6 +41,7 @@ from schemas import (  # noqa: E402
     DecisionsIn,
     DocumentAnalysisOut,
     ErrorResponse,
+    ExecutionFailedIn,
     FailureIn,
     HealthResponse,
     PipelineRunRequest,
@@ -52,6 +53,7 @@ from schemas import (  # noqa: E402
     WatchlistUpsertResult,
     WebResearchOut,
 )
+from json_fence import StripJsonFenceASGI  # noqa: E402
 from security import SecretRequiredASGI, require_webhook_secret  # noqa: E402
 
 _mcp_app = mcp_server.http_app()
@@ -89,6 +91,7 @@ app = FastAPI(
     ),
 )
 
+app.add_middleware(StripJsonFenceASGI)   # D3.13: agent output wrapped in a Markdown code fence
 app.add_middleware(
     CORSMiddleware,
     allow_origins=config.CORS_ORIGINS,
@@ -198,6 +201,10 @@ def add_relationship_assessments(request: RelationshipAssessmentRequest) -> Rela
 def start_pipeline(background: BackgroundTasks, request: Optional[PipelineRunRequest] = None) -> PipelineRunStarted:
     """Start Workflow 1 in the background. 409 (with the active run_id) when a run is already active."""
     request = request or PipelineRunRequest()
+    try:
+        reviews.expire_overdue_batches()   # D3.8: the daily run also closes overdue review batches
+    except Exception as exc:  # never block the pipeline on this
+        logger.warning("Review timeout check failed: %s", exc)
     tickers = [watchlist.normalize_symbol(t) for t in request.tickers] if request.tickers else None
     try:
         run_id = runner.create_run(request.trigger, tickers, request.force_refresh)
@@ -283,6 +290,19 @@ def dispatch_review(batch_id: uuid.UUID) -> dict[str, Any]:
 @app.post("/reviews/{batch_id}/status", responses=ERROR_RESPONSES, tags=["Reviews (n8n)"], dependencies=N8N)
 def post_status(batch_id: uuid.UUID, body: BatchStatusIn) -> dict[str, Any]:
     return reviews.set_status(batch_id, body)
+
+
+@app.post("/reviews/{batch_id}/email-sent", responses=ERROR_RESPONSES, tags=["Reviews (n8n)"], dependencies=N8N)
+def post_email_sent(batch_id: uuid.UUID) -> dict[str, Any]:
+    """WF-C calls this right before sending the digest email (D3.10); sets `email_sent_at`."""
+    return reviews.mark_email_sent(batch_id)
+
+
+@app.post("/reviews/executions/{execution_id}/failed", responses=ERROR_RESPONSES, tags=["Reviews (n8n)"],
+          dependencies=N8N)
+def post_execution_failed(execution_id: str, body: Optional[ExecutionFailedIn] = None) -> dict[str, Any]:
+    """WF-D: the WF-C execution failed; marks its batch failed while still processing (D3.11)."""
+    return reviews.fail_execution(execution_id, body or ExecutionFailedIn())
 
 
 @app.post("/reviews/{batch_id}/decisions", responses=ERROR_RESPONSES, tags=["Reviews (n8n)"], dependencies=N8N)

@@ -39,11 +39,17 @@ Migrations and the seed loader are safe to run again: applied files are skipped 
 
 ## Pipeline
 
-Write endpoints called by n8n need the shared secret (D2.13). Set it once per PowerShell session (value from `.env`):
+Write endpoints called by n8n need the shared secret (D2.13). Run these two lines once per PowerShell window, from the project root; they read the secret from `.env`, so nothing is copied by hand:
 
 ```powershell
-$h = @{ "X-Webhook-Secret" = "<WEBHOOK_SHARED_SECRET from .env>" }
+$secret = (Select-String -Path .env -Pattern '^WEBHOOK_SHARED_SECRET=(.*)$').Matches[0].Groups[1].Value.Trim()
 ```
+
+```powershell
+$h = @{ "X-Webhook-Secret" = $secret }
+```
+
+A `401` means `$h` is missing in this window or holds a different value; a `503` means `.env` has no secret or the containers were not restarted after editing it.
 
 Start a run for the whole watchlist:
 

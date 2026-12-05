@@ -1,7 +1,7 @@
 # Project Status and Hand-off
 
 **Updated:** 2026-12-05
-**Current position:** **Phase 2 in progress**: decisions D2.1–D2.23 taken 2026-12-05; Python backend (steps 2.1–2.10) done and tested 2026-12-05; waiting for the author's WF-D, WF-B and WF-A (guide: `docs/n8n-guide-phase2.md`). **Phase 1 complete** (2026-12-04/05), including the quantitative additions (Altman Z'', beta, relative volatility/drawdown; D1.20–D1.23) and optional `deal_value`. Migrations 001–004 applied on Neon main. Old code (`agent.py`, `ingestion.py`, `analytics.py`) stays until Phase 2.
+**Current position:** **Phase 3 in progress** (2026-12-05): decisions D3.1–D3.17 approved; part B done (backend adjustments, migration 006 on the test branch, SPEC updated); part C done (prompts in `n8n/prompts/`, examples validated). Next: part D (C1 draft JSON and guide). **Phase 2 complete** (2026-12-05): review backend, relationship assessment, MCP server and digest; WF-D, WF-B and WF-A published and exported (review notes in `docs/implementation-log.md`). **Phase 1 complete** (2026-12-04/05). Migrations 001–005 applied on Neon main (006 pending).
 
 ## Where the decisions live
 
@@ -16,9 +16,9 @@
 
 ## Next action
 
-1. Author: add the Phase 2 variables to `.env`, rebuild, apply migration 005 to Neon main, create the n8n credentials and the intake sheet tabs (`docs/n8n-guide-phase2.md` §0).
-2. Author: import the drafts in `n8n/workflows/` (WF-D, WF-B, WF-A), configure, test, activate and export them back.
-3. Assistant: review the exported JSON, write the Phase 2 logs, give the Phase 3 hand-off prompt. Phase 4 adds the quant filters (D1.25).
+1. Author: commit the Phase 2 closing changes (exports, guides, logs; routine in `docs/cheatsheet.md`).
+2. Author: WF-D alert test (`docs/n8n-guide-phase2.md` §1 Verify); fill `OPENAI_API_KEY`, `TAVILY_API_KEY`, `GEMINI_API_KEY` in `.env` before the first L2/L3 review.
+3. New chat for Phase 3: phase-start rule (show the open decisions of `implementation/fase3.md` first). Carry-overs: WF-C branch in WF-D, writer of `price_news_correlation`, `email_sent_at`. Phase 4 adds the quant filters (D1.25).
 
 ## Division of work (confirmed 2026-12-04)
 

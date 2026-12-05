@@ -57,3 +57,44 @@
 - Altman awalnya dikalibrasi untuk perusahaan non-keuangan di pasar lain. Zonanya belum pernah diuji ke kasus gagal bayar di IDX.
 - Beta dihitung dengan regresi biasa tanpa penyesuaian (misalnya Blume) dan sensitif terhadap hari tanpa transaksi. Saham yang disuspensi (WIKA) mendapat beta 0.
 - Flag baru otomatis membuka event untuk ticker lama. Setiap perubahan aturan berdampak ke antrean review analis.
+
+## Fase 2: Review Backend + Workflow n8n Pertama, 2026-12-05
+
+### Petunjuk belajar (urutan baca yang disarankan)
+
+1. **`backend/schemas.py`**: semua output AI divalidasi di sini sebelum disimpan.
+   - `StrictModel` memakai `extra="forbid"`, jadi field asing dari LLM langsung ditolak (422).
+   - Baca `AssessmentOut`: validator-nya menegakkan aturan bisnis. Enum dibedakan per `review_type`, dan `conditions` wajib hanya untuk `*_WITH_CONDITIONS`.
+2. **`backend/reviews.py`**: alur batch dari awal sampai akhir.
+   - `create_batch` memakai advisory lock dan memberi 409 untuk ticker yang sedang direview.
+   - `dispatch` memanggil webhook n8n. Kalau gagal, batch tetap `queued` dan pesan errornya disimpan.
+   - Setelah itu `store_*` per modul, `_complete_batch_if_done`, lalu `record_decisions`. Status hanya boleh maju, tidak pernah mundur.
+3. **`backend/news.py`**: event study.
+   - `locate_event` menerapkan aturan *after close*: berita yang terbit setelah bursa tutup dihitung ke sesi berikutnya.
+   - Abnormal return = R − β·R_IHSG, dengan β diambil dari hari sebelum berita, supaya tidak memakai informasi dari masa depan.
+4. **`backend/insights.py`**: embedding dan pencarian cosine di pgvector. `search_past` hanya mencari review yang lebih lama, supaya agen tidak "melihat masa depan".
+5. **`backend/mcp_server.py` + `security.py`**: server MCP dipasang di dalam FastAPI.
+   - `SecretRequiredASGI` membungkus endpoint `/mcp` dengan pengecekan secret.
+   - `hmac.compare_digest` dipakai supaya perbandingan secret tidak bocor lewat waktu eksekusi (*timing attack*).
+6. **`backend/relationship.py`**: assessment dan event `relationship_concern` ditulis dalam **satu transaksi**. Assessment tidak mungkin tersimpan tanpa event-nya.
+7. **Workflow n8n**:
+   - WF-B adalah pola *polling loop*: Wait → GET → Switch → kembali ke Wait, dengan batas waktu.
+   - WF-A adalah pola *batch request*: Aggregate → satu POST → Split Out → tulis balik per baris.
+
+### Titik rawan bug
+
+- **Google Sheets Trigger mengubah 0 menjadi kosong** (`cell || ''` di kode n8n). Ditemukan saat tes: `incident_count = 0` ditolak. Karena itu trigger sekarang hanya dipakai sebagai sinyal, dan datanya dibaca ulang lewat *Get Row(s)*. Pelajaran umum: periksa bagaimana node mengubah tipe data. Nilai *falsy* (0, false, "") sering hilang di JavaScript.
+- **Mapping Write back bisa ter-reset** setiap kali sheet atau tab diganti di node Google Sheets.
+- **Baris sheet bergeser kolom** (BBCA tertulis mulai di kolom yang salah): API menolaknya dengan pesan yang jelas, jadi validasi per baris membantu di sini.
+- **Secret beda jendela PowerShell**: `$h` hanya berlaku di jendela tempat ia dibuat, sehingga request di jendela lain mendapat 401. Cheatsheet sekarang membaca secret langsung dari `.env`.
+- **Lifespan FastAPI vs pool test**: `owns_pool` mencegah test menutup pool milik orang lain, atau tanpa sengaja beralih ke database utama.
+- **Teks query embedding** harus berbentuk sama dengan teks yang disimpan (`insight_text`). Kalau tidak, nilai similarity-nya rendah dan test-nya gagal.
+
+### Kelemahan (untuk dipelajari, tidak diperbaiki sekarang)
+
+- **Edit baris yang sudah diproses tidak terkirim otomatis**: harus dikosongkan dulu lalu dijalankan dengan Manual run. Lebih aman untuk assessment, tapi update watchlist butuh langkah manual.
+- **Polling setiap menit** mengunduh revisi sheet lewat Drive API. Untuk sheet besar ini boros; webhook (Apps Script) akan lebih efisien.
+- **Token Google kedaluwarsa sekitar 7 hari** selama consent screen masih *Testing*.
+- **Abnormal return memakai beta 1 tahun** dari model pasar sederhana, tanpa uji signifikansi. Satu berita bisa terlihat "berdampak" padahal itu hanya noise harian.
+- **Toleransi 1% untuk cek angka L3** bersifat arbitrer. Pembulatan laporan dalam miliar atau triliun bisa lolos, atau malah gagal, di tepi batas.
+- **Dispatch ke n8n bersifat sekali kirim**: kalau n8n mati, batch tertahan di `queued` sampai dikirim ulang manual lewat `/dispatch`.

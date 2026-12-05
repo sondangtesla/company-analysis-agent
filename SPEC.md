@@ -30,7 +30,7 @@ Principles:
 |---|---|
 | Neon Postgres + pgvector | Single data store; schemas `ops`, `bronze`, `silver`, `gold`, `rag`, `review`; pgvector stores review insights |
 | FastAPI + Python (Docker) | Data pipeline, calculations, quantitative score, change detection, news storage + event study, MCP server, validation of every AI output, insight embeddings, REST API |
-| n8n (Docker) | Daily schedule, Google Sheets intake, review orchestration: web-research agent (OpenAI + Tavily), document analysis (Gemini), Gemini Notebook creation, synthesis agent (OpenAI + MCP), digest email, decision form, error alerts |
+| n8n (Docker) | Daily schedule, Google Sheets intake, review orchestration: web-research agent (OpenAI + Tavily through the HTTP Request tool), document analysis (Gemini), Gemini Notebook creation, synthesis agent (OpenAI + MCP), digest email, decision form, error alerts |
 | Gemini API / Gemini Notebook API | L3 PDF analysis / notebook link for manual follow-up |
 | Next.js | Analyst dashboard |
 | Google Sheets | Only intake channel (one or many tickers) |
@@ -132,19 +132,20 @@ The thresholds of the first three signals were set from measured IDX distributio
 - `trigger_reason` per item: `new_candidate` | `change_detected` | `weak_fundamentals` | `quarterly` | `analyst_manual`.
 - `terminated` tickers cannot be reviewed.
 - `review_type` = `candidate` or `partner` from `relationship_status`. A ticker already in an unfinished batch is rejected (409). `POST /reviews` creates the batch (`queued`), moves the ticker's open events to `in_review` and calls the n8n webhook with `batch_id`; if n8n is unreachable the batch stays `queued` with `error_message` and can be re-sent with `POST /reviews/{batch_id}/dispatch`.
+- Timeout: a batch still in `collecting_evidence` / `running` 60 minutes (`REVIEW_TIMEOUT_MINUTES`) after n8n's first status report is marked `failed`; checked when batches are read or created and when a pipeline run starts. When the WF-C execution fails, WF-D calls `POST /reviews/executions/{execution_id}/failed`.
 
 ### 5.2 Analysis modules (checkboxes, any combination, at least one)
 | Module | What runs | Output |
 |---|---|---|
 | L1 Quantitative | The synthesis agent writes the quantitative analysis from gold data and the quantitative score | `quant_analysis` |
-| L2 Web research | n8n AI Agent with the Tavily Search tool and a company-specific prompt | `web_research`: insights (finding, why it matters for the relationship, source URL, date), main themes, one-line overall tone, price–news correlation; each article checked for relevance (similar company names) |
+| L2 Web research | n8n AI Agent with the Tavily Search tool and a company-specific prompt | `web_research`: insights (finding, why it matters for the relationship, source URL, date), main themes, one-line overall tone; each article checked for relevance (similar company names); the price–news correlation is written by the synthesis agent from the event study (§5.3) |
 | L3 Document analysis | Gemini API reads the report PDF from Drive | `document_analysis`: (a) disclosed risks, (b) narrative vs numbers, (c) new insights; plus report figures vs yfinance (revenue, net income, total assets), auditor's opinion, going-concern doubts; each with page citations, absent information answered as "not found" |
 
 Gold numbers are always passed as context, even when L1 is not selected.
 
 ### 5.3 Web research and event study (L2)
 - The agent returns the articles it used; n8n sends them with the insights to `POST /reviews/items/{review_id}/web-research`.
-- Python validates the output, stores the articles (`rag.news_articles`, one row per unique URL; `rag.news_article_tickers`, many-to-many ticker mapping), computes the **event study** (stock return and market-model abnormal return, AR = R − β·R_IHSG, from t−1 to t+1 and from t−1 to t+5 around each publication date, stored in `rag.news_event_returns`) and returns the returns, so the price–news correlation can be written.
+- Python validates the output, stores the articles (`rag.news_articles`, one row per unique URL; `rag.news_article_tickers`, many-to-many ticker mapping), computes the **event study** (stock return and market-model abnormal return, AR = R − β·R_IHSG, from t−1 to t+1 and from t−1 to t+5 around each publication date, stored in `rag.news_event_returns`) and returns the returns. The synthesis agent reads them through `get_module_results` and writes the price–news correlation in the final assessment.
 - Price–news correlation covers: negative news followed by a drop; a drop with no explaining news; major news with no price reaction.
 
 ### 5.4 Document analysis (L3)
@@ -164,7 +165,8 @@ Gold numbers are always passed as context, even when L1 is not selected.
 
 ### 5.6 Output and validation (Pydantic, strict)
 - Every AI output is posted to Python and validated with Pydantic. A 422 response carries the validation errors; n8n feeds them back to the model (max 3 attempts), then calls `POST /reviews/items/{review_id}/failure`.
-- Final assessment (`POST /reviews/items/{review_id}/assessment`): `ticker`, `review_type` (`candidate` | `partner`), `modules`, `trigger_reason`, `risk_level` (`LOW` | `MEDIUM` | `HIGH`), `headline` (one line for the digest), `risk_summary_reason` (< 1000 chars), `key_changes`, `quant_analysis` (L1), `recommendation` (candidate: `PROCEED` | `PROCEED_WITH_CONDITIONS` | `DO_NOT_PROCEED`; partner: `CONTINUE` | `CONTINUE_WITH_CONDITIONS` | `TERMINATE`), `recommended_conditions` (required only for `*_WITH_CONDITIONS`).
+- Final assessment (`POST /reviews/items/{review_id}/assessment`): `ticker`, `review_type` (`candidate` | `partner`), `modules`, `trigger_reason`, `risk_level` (`LOW` | `MEDIUM` | `HIGH`), `headline` (one line for the digest), `risk_summary_reason` (< 1000 chars), `key_changes`, `quant_analysis` (L1), `price_news_correlation` (required when L2 is selected), `recommendation` (candidate: `PROCEED` | `PROCEED_WITH_CONDITIONS` | `DO_NOT_PROCEED`; partner: `CONTINUE` | `CONTINUE_WITH_CONDITIONS` | `TERMINATE`), `recommended_conditions` (required only for `*_WITH_CONDITIONS`).
+- Agent outputs are sent as raw JSON (no output parser); a Markdown code fence around the whole body is removed before validation.
 - Python attaches the validated module outputs and injects the gold numbers from the stored snapshot.
 - On storage, every L2/L3 insight is embedded into `rag.insights`.
 - `llm_usage` is sent with each output when n8n exposes token usage (verified in the agent phase).
@@ -172,6 +174,7 @@ Gold numbers are always passed as context, even when L1 is not selected.
 ### 5.7 Digest email and decisions
 - One email per batch to `DIGEST_RECIPIENT`: **Needs decision** (sorted HIGH → LOW), then **No material change (FYI)**; one row per ticker (risk badge, total score + band, recommendation, headline, key changes); a link per ticker to its dashboard report page; a footer noting that the analysis is automated and supports, not replaces, the decision. Text in Bahasa Indonesia.
 - n8n decision form: one dropdown per ticker pre-filled with the AI recommendation, plus "approve all as recommended".
+- n8n calls `POST /reviews/{batch_id}/email-sent` right before sending the digest (`email_sent_at`). The decision form waits up to 7 days; afterwards the batch stays `awaiting_decision` and decisions can be sent from the dashboard.
 - `POST /reviews/{batch_id}/decisions` stores the decisions. Decisions may be partial; the batch becomes `decided` when every item has one. Watchlist status: `PROCEED*` → `active_partner`; `DO_NOT_PROCEED` and `CONTINUE*` → unchanged; `TERMINATE` → `terminated`. `last_reviewed_at` is set at decision time and `next_quarterly_review_at` = decision + 90 days for active partners. The linked events are `closed`. `decided_by` = the form responder's email, else `DIGEST_RECIPIENT`. Report links use `DASHBOARD_BASE_URL/reports/{review_id}`. No notification emails; decisions appear on the dashboard.
 
 ### 5.8 MCP tools
@@ -238,7 +241,7 @@ rag.insights               insight_id PK, review_id FK, ticker, module (L2|L3), 
                            created_at  (HNSW cosine index)
 
 review.batches             batch_id PK, created_at, status, ticker_count, email_sent_at, decided_at,
-                           n8n_execution_id, error_message
+                           n8n_execution_id, error_message, processing_started_at
 review.items               review_id PK, batch_id FK, ticker, review_type, modules text[],
                            suggested_modules text[], trigger_reason, status, report jsonb,
                            web_research jsonb, document_analysis jsonb, notebook_url, report_file_name,
@@ -267,6 +270,8 @@ review.evidence            id PK, review_id FK, article_id FK (articles used by 
 | `POST /reviews/items/{review_id}/document-analysis` | L3 output + `notebook_url`; 422 on validation errors |
 | `POST /reviews/items/{review_id}/assessment` | Final verdict; 200 stored, 422 validation errors |
 | `POST /reviews/items/{review_id}/failure` | Mark an item failed after retries |
+| `POST /reviews/{batch_id}/email-sent` | n8n reports that the digest is being sent (`email_sent_at`) |
+| `POST /reviews/executions/{execution_id}/failed` | WF-D: the WF-C execution failed; fail its batch while still processing |
 | `POST /reviews/{batch_id}/decisions` | Record decisions from the n8n form |
 | `/mcp` | MCP server (streamable HTTP) |
 
@@ -279,7 +284,7 @@ review.evidence            id PK, review_id FK, article_id FK (articles used by 
 - Evaluation includes about 30 manually labelled articles for L2 relevance and insight quality.
 - Market and language configuration: `MARKET_SUFFIX=.JK`, `MARKET_BENCHMARK=^JKSE`, `MARKET_CALENDAR=XIDX`, `MARKET_CURRENCY=IDR`, `OUTPUT_LANGUAGE=id`, `SEED_FILE`.
 - n8n-called write endpoints and `/mcp` require the `X-Webhook-Secret` header (`WEBHOOK_SHARED_SECRET`); FastAPI sends it on the webhook call.
-- Secrets only in `.env` (`DATABASE_URL`, `OPENAI_API_KEY`, `TAVILY_API_KEY`, `GEMINI_API_KEY`, `DIGEST_RECIPIENT`, `WEBHOOK_SHARED_SECRET`, `N8N_REVIEW_WEBHOOK_URL`, ...); the Gemini Notebook OAuth credential lives in n8n.
+- Secrets only in `.env` (`DATABASE_URL`, `OPENAI_API_KEY` for the FastAPI embeddings, `DIGEST_RECIPIENT`, `WEBHOOK_SHARED_SECRET`, `N8N_REVIEW_WEBHOOK_URL`, ...); API keys for OpenAI (agents), Gemini and Tavily and the Gemini Notebook OAuth live as n8n credentials.
 - LLM cost in `llm_usage` from env prices: `LLM_PRICE_INPUT_PER_1M`, `LLM_PRICE_OUTPUT_PER_1M`, `GEMINI_PRICE_INPUT_PER_1M`, `GEMINI_PRICE_OUTPUT_PER_1M`, `EMBEDDING_PRICE_PER_1M`.
 
 ## 10. Scope

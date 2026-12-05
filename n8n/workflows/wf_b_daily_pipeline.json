@@ -7,13 +7,13 @@
         "height": 300,
         "width": 380
       },
-      "id": "3a0dfa7f-b2cc-4494-be2d-2a2cf0d8ca29",
+      "id": "4f3fc550-b8db-40d9-b3d5-dd5ab4767ff2",
       "name": "Setup notes",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -420,
-        -260
+        0,
+        0
       ]
     },
     {
@@ -27,30 +27,35 @@
           ]
         }
       },
-      "id": "d0a45b3b-2f07-4091-a0bc-11869d3a5f31",
+      "id": "8c338cba-7b5d-46dd-876e-dba60b2e8ed9",
       "name": "Every weekday 18:00",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
-        0,
-        0
+        416,
+        256
       ]
     },
     {
       "parameters": {},
-      "id": "34253162-376d-4bda-8e04-0269b67cae76",
+      "id": "75d9bd15-c352-400a-b934-524959169282",
       "name": "Manual run",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "position": [
-        0,
-        200
+        416,
+        464
       ]
     },
     {
       "parameters": {
         "method": "POST",
         "url": "={{ $env.FASTAPI_BASE_URL }}/pipeline/run",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"trigger\": \"schedule\"}",
         "options": {
           "response": {
             "response": {
@@ -58,21 +63,22 @@
               "neverError": true
             }
           }
-        },
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpHeaderAuth",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "{\"trigger\": \"schedule\"}"
+        }
       },
-      "id": "62447c13-bb5e-49c9-8b26-9f1a669a1740",
+      "id": "4b299883-2cfa-4149-b68b-b3c4a2895e43",
       "name": "Start run",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        220,
-        100
-      ]
+        640,
+        368
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "iEyhtKjY6jUwamgR",
+          "name": "FastAPI secret"
+        }
+      }
     },
     {
       "parameters": {
@@ -108,26 +114,26 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "7c330716-12f9-45de-910f-c24ac0b418d1",
+      "id": "f9a06544-d926-44e3-a2a3-0285d3b978bf",
       "name": "Run accepted?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        440,
-        100
+        864,
+        368
       ]
     },
     {
       "parameters": {
         "errorMessage": "=POST /pipeline/run returned {{ $json.statusCode }}: {{ JSON.stringify($json.body) }}"
       },
-      "id": "95ca78f3-b5e8-4004-a13b-0fb31a44ff1b",
+      "id": "28f00ffb-4005-470a-8b27-a1e48c171838",
       "name": "Start failed",
       "type": "n8n-nodes-base.stopAndError",
       "typeVersion": 1,
       "position": [
-        660,
-        260
+        1088,
+        528
       ]
     },
     {
@@ -156,43 +162,41 @@
         },
         "options": {}
       },
-      "id": "d6128736-8996-42b5-852e-6ec99107424d",
+      "id": "916d984b-07a9-4531-a0d3-fba6b7d2476e",
       "name": "Run info",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        660,
-        100
+        1088,
+        368
       ]
     },
     {
       "parameters": {
-        "amount": 30,
-        "unit": "seconds"
+        "amount": 30
       },
-      "id": "77128055-d2eb-4eda-bf77-9d3a8acb8d52",
+      "id": "0922a936-cd2e-4a38-a9e5-727f69947ef1",
       "name": "Wait 30 s",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
-        880,
-        100
+        1296,
+        368
       ],
-      "webhookId": "677f249f-e2f5-478a-8eff-e96a64e16a61"
+      "webhookId": "da362f14-8e21-4442-8864-4db4c4336ca1"
     },
     {
       "parameters": {
-        "method": "GET",
         "url": "={{ $env.FASTAPI_BASE_URL }}/pipeline/runs/{{ $('Run info').first().json.run_id }}",
         "options": {}
       },
-      "id": "cdfb4ffb-8acd-41c1-8b2b-d66b4bfa2e50",
+      "id": "a4c596b1-b86d-4c49-8216-de009d445c21",
       "name": "Get run",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1100,
-        100
+        1520,
+        368
       ]
     },
     {
@@ -279,37 +283,37 @@
           "renameFallbackOutput": "still running"
         }
       },
-      "id": "2a31c81c-dec9-4999-a125-bd8b06d01708",
+      "id": "52584de4-cdbe-46b8-a717-1f8df81f8e1e",
       "name": "Run status",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
       "position": [
-        1320,
-        100
+        1744,
+        368
       ]
     },
     {
       "parameters": {},
-      "id": "28e62732-4e56-4b19-86a1-60c61d5844e5",
+      "id": "c4622712-f10c-4b14-b44d-09b72559bd68",
       "name": "Done",
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
       "position": [
-        1560,
-        -60
+        1984,
+        208
       ]
     },
     {
       "parameters": {
         "errorMessage": "=Pipeline run {{ $json.run_id }} failed: {{ $json.error_message || 'see GET /pipeline/runs/' + $json.run_id }}"
       },
-      "id": "287fe424-e7c1-4ac7-a111-074037829436",
+      "id": "067fab6e-cbb1-4d5e-909b-88972316173f",
       "name": "Run failed",
       "type": "n8n-nodes-base.stopAndError",
       "typeVersion": 1,
       "position": [
-        1560,
-        120
+        1984,
+        384
       ]
     },
     {
@@ -337,29 +341,30 @@
         "looseTypeValidation": true,
         "options": {}
       },
-      "id": "64a0c3f6-02de-4336-9c48-70753379190a",
+      "id": "6da147ce-21e0-49f1-b22f-6259b9e4f836",
       "name": "Timed out?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1560,
-        300
+        1984,
+        560
       ]
     },
     {
       "parameters": {
         "errorMessage": "=Pipeline run {{ $('Run info').first().json.run_id }} still {{ $json.status }} after 30 minutes"
       },
-      "id": "4a92da0a-521b-4cdc-913a-ddd6c86abc16",
+      "id": "a1632e67-d593-4bf0-866d-75d5e4e15a85",
       "name": "Run timed out",
       "type": "n8n-nodes-base.stopAndError",
       "typeVersion": 1,
       "position": [
-        1780,
-        260
+        2208,
+        528
       ]
     }
   ],
+  "pinData": {},
   "connections": {
     "Every weekday 18:00": {
       "main": [
@@ -496,11 +501,21 @@
       ]
     }
   },
-  "pinData": {},
+  "active": true,
   "settings": {
     "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "EGivLPbkGBnCMRg8",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false,
     "timezone": "Asia/Jakarta"
   },
-  "active": false,
+  "versionId": "07bed077-10ec-4d8a-8668-58d1bdff45bf",
+  "meta": {
+    "instanceId": "5cd5ba21dae178406837e5194e9319cfcb86a9d8ec789c61b5fa701b166a4ced"
+  },
+  "nodeGroups": [],
+  "id": "DYlMmtr7D2gYkr9p",
   "tags": []
 }

@@ -1,6 +1,6 @@
 # Phase 2: Review Backend (Workflow 2, Python side) + First n8n Workflows
 
-**Status:** Started 2026-12-05. All decisions D2.1–D2.23 taken 2026-12-05 (recommendations approved as written; D2.20–D2.23 finalised in §6). Python steps 2.1–2.10 implemented and tested 2026-12-05; the n8n workflows (2.11–2.13) are with the author.
+**Status:** **Complete 2026-12-05** (open item: observe one WF-D alert email). Decisions D2.1–D2.23 taken 2026-12-05 (D2.17 amended the same day after testing). Python steps 2.1–2.10 implemented and tested; WF-D, WF-B and WF-A built from the drafts, tested, published and exported by the author, reviewed in `docs/implementation-log.md`.
 **Planned window:** 6–9 Dec 2026
 **Sources:** `SPEC.md` §5, §7, §8 · `keputusan_awal_architecture.md` §4 and Change Log (2026-11-27 n8n-first entry, 2026-12-02 entries)
 
@@ -64,7 +64,7 @@ WF-C Review and its sub-workflows, the agent prompts (Phase 3); the dashboard (P
 | D2.14 | Article without a publication date | Stored and mapped; event-study returns left empty and the insight marked "no date" |
 | D2.15 | L2 output limits | 3–10 insights per review; each insight needs a source URL from the article list; relevance score 0–1 per article, articles below 0.5 excluded from insights |
 | D2.16 | `search_past_insights` | Same ticker only, earlier reviews only, top 5 by cosine similarity, with review date and module |
-| D2.17 | WF-A intake trigger and sheet layout | Google Sheets Trigger (row added/updated) + manual trigger; one spreadsheet, tab `watchlist_intake`, header exactly as `SPEC.md` §4.1; a row is unprocessed when `processed_at` is empty or older than its last edit |
+| D2.17 | WF-A intake trigger and sheet layout | Google Sheets Trigger (row added/updated) + manual trigger; one spreadsheet, tab `watchlist_intake`, header exactly as `SPEC.md` §4.1; a row is unprocessed when `processed_at` is empty or older than its last edit. **Amended 2026-12-05 (author):** a row is unprocessed when `processed_at` is empty; the trigger only signals a change and WF-A re-reads the tab, because the trigger turns `0` into an empty cell; to resubmit, clear the write-back columns and use Manual run |
 | D2.18 | WF-B polling | Poll every 30 s, timeout 30 min; a 409 waits for the running run |
 | D2.19 | WF-D alert channel | Email to `DIGEST_RECIPIENT` with workflow name, failing node and execution URL; marks the batch `failed` when WF-C fails |
 | D2.20 | Relationship assessment fields | Sheet tab `relationship_assessment`, user columns: `ticker`, `period` (`YYYYQn`, e.g. `2026Q4`), `payment_timeliness` (1–5), `delivery_quality` (1–5), `incident_count` (integer ≥ 0), `previous_conditions_met` (`yes` / `partial` / `no` / `n/a`), `notes` (free text, optional), `assessor`. Columns written back by n8n: `intake_status` (`added` / `error`), `intake_message`, `processed_at`. `ops.relationship_assessments` is append-only; a resubmitted ticker + period is stored as a new row and the newest row wins |

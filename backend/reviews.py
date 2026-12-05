@@ -2,8 +2,10 @@
 
 Lifecycle (D2.1, D2.6):
   POST /reviews          -> batch `queued`, items `pending`, open events -> `in_review`, n8n webhook called
-  n8n status reports     -> `collecting_evidence` / `running`
+  n8n status reports     -> `collecting_evidence` / `running`; the first one sets `processing_started_at`,
+                            and a batch still processing after REVIEW_TIMEOUT_MINUTES is marked `failed` (D3.8)
   module outputs         -> item `running`
+  n8n execution error    -> `failed` through WF-D (D3.11)
   assessment / failure   -> item `completed` / `failed`; when every item is finished the batch becomes
                             `awaiting_decision` (`failed` when every item failed)
   decisions              -> item final decision, watchlist status and dates, events `closed`;
@@ -27,14 +29,15 @@ import relationship
 import security
 from db import Jsonb, jsonable
 from pipeline.gold_ratios import ALIASES
-from schemas import (RECOMMENDATIONS, AssessmentOut, BatchStatusIn, DecisionsIn, DocumentAnalysisOut, FailureIn,
-                     LlmUsageIn, ReviewItemIn, WebResearchOut, normalize_url)
+from schemas import (RECOMMENDATIONS, AssessmentOut, BatchStatusIn, DecisionsIn, DocumentAnalysisOut,
+                     ExecutionFailedIn, FailureIn, LlmUsageIn, ReviewItemIn, WebResearchOut, normalize_url)
 from watchlist import normalize_symbol
 
 logger = logging.getLogger(__name__)
 
 UNFINISHED_BATCH = ("queued", "collecting_evidence", "running", "awaiting_decision")
 RUNNING_BATCH = ("queued", "collecting_evidence", "running")
+PROCESSING_BATCH = ("collecting_evidence", "running")
 STATUS_ORDER = {"queued": 0, "collecting_evidence": 1, "running": 2}
 TRIGGER_REASONS = ("new_candidate", "change_detected", "weak_fundamentals", "quarterly", "analyst_manual")
 
@@ -188,6 +191,7 @@ def create_batch(items: list[ReviewItemIn]) -> dict[str, Any]:
 
     with db.transaction() as conn:
         conn.execute("select pg_advisory_xact_lock(hashtext('review.create_batch'))")
+        _expire_overdue(conn)
         entries = {r["ticker"]: r for r in conn.execute(
             "select ticker, relationship_status, last_reviewed_at from ops.watchlist where ticker = any(%s)",
             (symbols,))}
@@ -285,6 +289,7 @@ where i.batch_id = %s order by i.ticker
 
 
 def list_batches(limit: int = 50) -> list[dict[str, Any]]:
+    expire_overdue_batches()
     with db.connection() as conn:
         return conn.execute(
             """select b.*, count(i.*) filter (where i.status = 'completed') as completed,
@@ -296,6 +301,7 @@ def list_batches(limit: int = 50) -> list[dict[str, Any]]:
 
 
 def get_batch(batch_id: UUID) -> dict[str, Any]:
+    expire_overdue_batches()
     with db.connection() as conn:
         batch = conn.execute("select * from review.batches where batch_id = %s", (batch_id,)).fetchone()
         if batch is None:
@@ -352,8 +358,37 @@ def _reopen_events(conn, batch_id) -> None:
              and e.status = 'in_review' and i.final_decision is null""", (batch_id,))
 
 
+def _fail_batch(conn, batch_id, message: str, execution_id: Optional[str] = None) -> None:
+    """Batch -> `failed`; unfinished items fail with it and their events go back to `open`."""
+    conn.execute("update review.batches set status = 'failed', error_message = %s, "
+                 "n8n_execution_id = coalesce(%s, n8n_execution_id) where batch_id = %s",
+                 (message, execution_id, batch_id))
+    conn.execute("""update review.items set status = 'failed', error_message = coalesce(error_message, %s)
+                    where batch_id = %s and status in ('pending', 'running')""", (message, batch_id))
+    _reopen_events(conn, batch_id)
+
+
+def _expire_overdue(conn) -> list[UUID]:
+    """D3.8: a batch still processing REVIEW_TIMEOUT_MINUTES after its first status report is marked failed."""
+    rows = conn.execute(
+        """select batch_id from review.batches
+           where status = any(%s) and processing_started_at < now() - make_interval(mins => %s)
+           for update skip locked""", (list(PROCESSING_BATCH), config.REVIEW_TIMEOUT_MINUTES)).fetchall()
+    for row in rows:
+        _fail_batch(conn, row["batch_id"],
+                    f"Review timed out: still processing after {config.REVIEW_TIMEOUT_MINUTES} minutes")
+        logger.warning("Batch %s timed out", row["batch_id"])
+    return [r["batch_id"] for r in rows]
+
+
+def expire_overdue_batches() -> list[UUID]:
+    with db.transaction() as conn:
+        return _expire_overdue(conn)
+
+
 def set_status(batch_id: UUID, body: BatchStatusIn) -> dict[str, Any]:
     with db.transaction() as conn:
+        _expire_overdue(conn)
         batch = conn.execute("select status from review.batches where batch_id = %s for update",
                              (batch_id,)).fetchone()
         if batch is None:
@@ -362,13 +397,7 @@ def set_status(batch_id: UUID, body: BatchStatusIn) -> dict[str, Any]:
         if body.status == "failed":
             if current not in RUNNING_BATCH:
                 raise Conflict(f"Batch {batch_id} is {current}; it can no longer be marked failed")
-            conn.execute("update review.batches set status = 'failed', error_message = %s, "
-                         "n8n_execution_id = coalesce(%s, n8n_execution_id) where batch_id = %s",
-                         (body.error_message or "Reported failed by n8n", body.n8n_execution_id, batch_id))
-            conn.execute("""update review.items set status = 'failed', error_message = coalesce(error_message, %s)
-                            where batch_id = %s and status in ('pending', 'running')""",
-                         (body.error_message or "Batch failed", batch_id))
-            _reopen_events(conn, batch_id)
+            _fail_batch(conn, batch_id, body.error_message or "Reported failed by n8n", body.n8n_execution_id)
             return {"batch_id": batch_id, "status": "failed", "changed": True}
         if current not in STATUS_ORDER:
             if current in ("decided", "failed"):
@@ -376,9 +405,39 @@ def set_status(batch_id: UUID, body: BatchStatusIn) -> dict[str, Any]:
             return {"batch_id": batch_id, "status": current, "changed": False}
         if STATUS_ORDER[body.status] < STATUS_ORDER[current]:
             return {"batch_id": batch_id, "status": current, "changed": False}
-        conn.execute("update review.batches set status = %s, n8n_execution_id = coalesce(%s, n8n_execution_id) "
+        conn.execute("update review.batches set status = %s, n8n_execution_id = coalesce(%s, n8n_execution_id), "
+                     "processing_started_at = coalesce(processing_started_at, now()) "
                      "where batch_id = %s", (body.status, body.n8n_execution_id, batch_id))
         return {"batch_id": batch_id, "status": body.status, "changed": current != body.status}
+
+
+def fail_execution(execution_id: str, body: ExecutionFailedIn) -> dict[str, Any]:
+    """WF-D branch (D3.11): the n8n execution of WF-C failed; fail its batch while it is still processing.
+    A batch that already finished processing is left unchanged (200, changed false)."""
+    with db.transaction() as conn:
+        batch = conn.execute(
+            """select batch_id, status from review.batches where n8n_execution_id = %s
+               order by created_at desc limit 1 for update""", (execution_id,)).fetchone()
+        if batch is None:
+            raise NotFound(f"No batch is linked to n8n execution {execution_id}")
+        if batch["status"] not in RUNNING_BATCH:
+            return {"batch_id": batch["batch_id"], "status": batch["status"], "changed": False}
+        _fail_batch(conn, batch["batch_id"], body.error_message or f"n8n execution {execution_id} failed")
+    return {"batch_id": batch["batch_id"], "status": "failed", "changed": True}
+
+
+def mark_email_sent(batch_id: UUID) -> dict[str, Any]:
+    """D3.10: WF-C reports that it is sending the digest; recorded each time it is (re)sent."""
+    with db.transaction() as conn:
+        row = conn.execute(
+            """update review.batches set email_sent_at = now() where batch_id = %s and status = 'awaiting_decision'
+               returning batch_id, status, email_sent_at""", (batch_id,)).fetchone()
+        if row is None:
+            batch = conn.execute("select status from review.batches where batch_id = %s", (batch_id,)).fetchone()
+            if batch is None:
+                raise NotFound(f"Batch {batch_id} not found")
+            raise Conflict(f"Batch {batch_id} is {batch['status']}; the digest is sent when it awaits a decision")
+    return dict(row)
 
 
 def _check_writable(item: dict, module: Optional[str] = None) -> None:

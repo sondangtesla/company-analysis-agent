@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 from datetime import date, datetime, timedelta, timezone
 
 import pytest
@@ -133,6 +134,8 @@ def assessment_payload(item, recommendation, risk="HIGH", conditions=None):
             "recommendation": recommendation, "recommended_conditions": conditions or []}
     if item["review_type"] == "partner":
         body["relationship_assessment"] = "Belum ada penilaian internal."
+    if "L2" in item["modules"]:
+        body["price_news_correlation"] = "Berita negatif diikuti penurunan harga."
     return body
 
 
@@ -506,3 +509,91 @@ def test_mcp_tools_over_http(api):
         stored = conn.execute("select gold_snapshot from review.items where review_id = %s", (review_id,)
                               ).fetchone()["gold_snapshot"]
     assert stored["score"]["total_score"] == 35.0
+
+
+# ---------------------------------------------------------------------------
+# Phase 3 backend adjustments (D3.8-D3.11, D3.13)
+# ---------------------------------------------------------------------------
+def test_price_news_correlation_on_assessment(api):
+    add("EXCL")
+    seed_prices(["EXCL.JK"])
+    _, items = create(api, [{"ticker": "EXCL", "modules": ["L2"]}])
+    item = items["EXCL.JK"]
+    assert api.post(f"/reviews/items/{item['review_id']}/web-research", headers=H,
+                    json={**web_payload(), "price_news_correlation": "x"}).status_code == 422   # moved (D3.9)
+    assert api.post(f"/reviews/items/{item['review_id']}/web-research", headers=H, json=web_payload()).status_code == 200
+    missing = {**assessment_payload(item, "CONTINUE", risk="LOW"), "price_news_correlation": None}
+    response = api.post(f"/reviews/items/{item['review_id']}/assessment", headers=H, json=missing)
+    assert response.status_code == 422 and "price_news_correlation" in response.text
+    done = api.post(f"/reviews/items/{item['review_id']}/assessment", headers=H,
+                    json=assessment_payload(item, "CONTINUE", risk="LOW"))
+    assert done.status_code == 200, done.text
+    report = api.get(f"/reviews/items/{item['review_id']}").json()["report"]
+    assert report["price_news_correlation"].startswith("Berita negatif")
+
+
+def test_fenced_agent_output_is_accepted(api):
+    add("EXCL")
+    _, items = create(api, [{"ticker": "EXCL", "modules": ["L1"]}])
+    item = items["EXCL.JK"]
+    raw = "```json\n" + json.dumps(assessment_payload(item, "CONTINUE", risk="LOW")) + "\n```"
+    response = api.post(f"/reviews/items/{item['review_id']}/assessment", content=raw,
+                        headers={**H, "Content-Type": "application/json"})
+    assert response.status_code == 200, response.text
+    broken = api.post("/reviews/items/00000000-0000-0000-0000-000000000000/assessment", content="Berikut JSON: {",
+                      headers={**H, "Content-Type": "application/json"})
+    assert broken.status_code == 422                                   # prose is not stripped
+
+
+def test_email_sent_at(api):
+    add("EXCL")
+    body, items = create(api, [{"ticker": "EXCL", "modules": ["L1"]}])
+    batch_id = body["batch_id"]
+    assert api.post(f"/reviews/{batch_id}/email-sent").status_code == 401
+    assert api.post(f"/reviews/{batch_id}/email-sent", headers=H).status_code == 409      # still processing
+    api.post(f"/reviews/items/{items['EXCL.JK']['review_id']}/assessment", headers=H,
+             json=assessment_payload(items["EXCL.JK"], "CONTINUE", risk="LOW"))
+    sent = api.post(f"/reviews/{batch_id}/email-sent", headers=H)
+    assert sent.status_code == 200 and sent.json()["email_sent_at"]
+    assert api.get(f"/reviews/{batch_id}").json()["email_sent_at"] == sent.json()["email_sent_at"]
+    assert api.post("/reviews/00000000-0000-0000-0000-000000000000/email-sent", headers=H).status_code == 404
+
+
+def test_failed_n8n_execution_fails_its_batch(api):
+    add("EXCL")
+    event_id = open_event("EXCL.JK")
+    body, _ = create(api, [{"ticker": "EXCL", "modules": ["L1"]}])
+    batch_id = body["batch_id"]
+    assert api.post("/reviews/executions/4242/failed", headers=H).status_code == 404
+    api.post(f"/reviews/{batch_id}/status", headers=H,
+             json={"status": "collecting_evidence", "n8n_execution_id": "4242"})
+    failed = api.post("/reviews/executions/4242/failed", headers=H, json={"error_message": "C1 crashed"})
+    assert failed.json() == {"batch_id": batch_id, "status": "failed", "changed": True}
+    batch = api.get(f"/reviews/{batch_id}").json()
+    assert batch["error_message"] == "C1 crashed" and batch["items"][0]["status"] == "failed"
+    assert event(event_id)["status"] == "open"
+    again = api.post("/reviews/executions/4242/failed", headers=H)
+    assert again.status_code == 200 and again.json()["changed"] is False
+
+
+def test_processing_timeout(api):
+    add("EXCL")
+    event_id = open_event("EXCL.JK")
+    body, _ = create(api, [{"ticker": "EXCL", "modules": ["L1"]}])
+    batch_id = body["batch_id"]
+    with db.transaction() as conn:                         # queued long ago, but never started: no timeout
+        conn.execute("update review.batches set created_at = now() - interval '2 hours' where batch_id = %s",
+                     (batch_id,))
+    assert api.get(f"/reviews/{batch_id}").json()["status"] == "queued"
+    api.post(f"/reviews/{batch_id}/status", headers=H, json={"status": "collecting_evidence"})
+    api.post(f"/reviews/{batch_id}/status", headers=H, json={"status": "running"})
+    with db.transaction() as conn:
+        started = conn.execute("select processing_started_at from review.batches where batch_id = %s",
+                               (batch_id,)).fetchone()["processing_started_at"]
+        assert started is not None
+        conn.execute("update review.batches set processing_started_at = now() - make_interval(mins => %s) "
+                     "where batch_id = %s", (config.REVIEW_TIMEOUT_MINUTES + 1, batch_id))
+    batch = api.get(f"/reviews/{batch_id}").json()
+    assert batch["status"] == "failed" and "timed out" in batch["error_message"]
+    assert event(event_id)["status"] == "open"
+    create(api, [{"ticker": "EXCL", "modules": ["L1"]}])        # reviewable again

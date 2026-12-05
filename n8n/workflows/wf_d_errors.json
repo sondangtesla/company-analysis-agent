@@ -4,23 +4,12 @@
     {
       "parameters": {
         "content": "## WF-D Errors\n1. Send alert: select the Gmail credential.\n2. Save. Other workflows point to this one in Settings > Error Workflow.\n3. The WF-C branch (mark the batch failed) is added in Phase 3.",
-        "height": 300,
+        "height": 172,
         "width": 380
       },
-      "id": "dd61c9e0-b6fa-4d78-b99e-8763ff223b7e",
+      "id": "47866f6c-a113-455f-89f0-b58823a60b1e",
       "name": "Setup notes",
       "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        -420,
-        -260
-      ]
-    },
-    {
-      "parameters": {},
-      "id": "d1a2747c-0757-4864-9768-dee8c9065555",
-      "name": "Error Trigger",
-      "type": "n8n-nodes-base.errorTrigger",
       "typeVersion": 1,
       "position": [
         0,
@@ -28,25 +17,43 @@
       ]
     },
     {
+      "parameters": {},
+      "id": "52ca1675-4f06-4449-bd60-d6bdf4e49020",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        416,
+        256
+      ]
+    },
+    {
       "parameters": {
         "sendTo": "={{ $env.DIGEST_RECIPIENT }}",
         "subject": "=[n8n error] {{ $json.workflow.name }} failed at {{ $json.execution.lastNodeExecuted }}",
-        "emailType": "html",
         "message": "=<p><b>Workflow:</b> {{ $json.workflow.name }}<br><b>Node:</b> {{ $json.execution.lastNodeExecuted }}<br><b>Error:</b> {{ $json.execution.error.message }}</p><p><a href=\"{{ $json.execution.url }}\">Open execution</a></p>",
         "options": {
           "appendAttribution": false
         }
       },
-      "id": "f3c0a01c-ed4c-4d9a-a2b0-980fd4e26b2c",
+      "id": "41196805-b23f-42b3-9efa-6646e0759df8",
       "name": "Send alert",
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,
       "position": [
-        240,
-        0
-      ]
+        656,
+        256
+      ],
+      "webhookId": "35d28ff3-ee73-48f3-9d0b-f935669bb610",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "3RI6nLX1j0sXTvl8",
+          "name": "Gmail account"
+        }
+      }
     }
   ],
+  "pinData": {},
   "connections": {
     "Error Trigger": {
       "main": [
@@ -60,11 +67,17 @@
       ]
     }
   },
-  "pinData": {},
+  "active": true,
   "settings": {
     "executionOrder": "v1",
-    "timezone": "Asia/Jakarta"
+    "binaryMode": "separate"
   },
-  "active": false,
+  "versionId": "6474cd48-5680-4ee3-be72-601f2d696005",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "5cd5ba21dae178406837e5194e9319cfcb86a9d8ec789c61b5fa701b166a4ced"
+  },
+  "nodeGroups": [],
+  "id": "EGivLPbkGBnCMRg8",
   "tags": []
 }
