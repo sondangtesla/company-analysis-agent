@@ -15,14 +15,15 @@ Everything Python must provide for an analyst-triggered review exists and is tes
 - `POST /reviews` (+ webhook call to n8n), `GET /reviews`, `GET /reviews/{batch_id}` (with digest payload + HTML when complete), `POST /reviews/{batch_id}/status`, `GET /reviews/items/{review_id}`, `POST /reviews/items/{review_id}/web-research`, `POST /reviews/items/{review_id}/document-analysis`, `POST /reviews/items/{review_id}/assessment`, `POST /reviews/items/{review_id}/failure`, `POST /reviews/{batch_id}/decisions`.
 - `news.py`: article storage (URL de-duplication), ticker mapping, event study into `rag.news_event_returns`, including abnormal returns (D1.24: AR = R − β·R_IHSG, β = `beta_1y` before the article; migration adds `abnormal_return_t1`, `abnormal_return_t5`, `beta_used`).
 - `insights.py`: embeddings (`text-embedding-3-small` through `openai`) into `rag.insights`, similarity search.
-- `mcp_server.py`: `get_review_context`, `get_module_results`, `search_past_insights` at `/mcp` (streamable HTTP).
+- **Relationship assessment (approved 2026-12-05):** internal performance of active partners during the relationship. Sheet tab `relationship_assessment` → `POST /relationship-assessments` → new table `ops.relationship_assessments` (history, append-only); a poor assessment opens a new change event `relationship_concern`; the latest assessment is passed to the synthesis agent and shown in the report and on the company page. Not part of the 0–100 score.
+- `mcp_server.py`: `get_review_context`, `get_module_results`, `search_past_insights`, `get_relationship_assessment` at `/mcp` (streamable HTTP).
 - Digest HTML (Bahasa Indonesia) built by FastAPI.
 - Shared-secret check on n8n-called endpoints.
 - Removal of the old code: `/evaluate`, `/ingest`, `GET /documents/{ticker}`, `agent.py`, `ingestion.py`, `analytics.py` (logic already ported in Phase 1) and the removed libraries.
 - `docker-compose.yml` / `.env.example`: remove leftovers (Tally comment, `NOTION_API_KEY`, `mcp-gateway`), add `DIGEST_RECIPIENT`, `DASHBOARD_BASE_URL`, `WEBHOOK_SHARED_SECRET`, `N8N_REVIEW_WEBHOOK_URL`, `GEMINI_API_KEY`.
 
 **n8n (built by the author, with node-by-node guides from me)**
-- **WF-B Daily pipeline**, **WF-A Intake**, **WF-D Errors**; exported to `n8n/workflows/` and reviewed.
+- **WF-B Daily pipeline**, **WF-A Intake** (also reads the `relationship_assessment` tab), **WF-D Errors**; exported to `n8n/workflows/` and reviewed.
 
 ## 3. Out of Scope
 
@@ -34,13 +35,14 @@ WF-C Review and its sub-workflows, the agent prompts (Phase 3); the dashboard (P
 - Every AI output validated in Python; 422 with errors; n8n retries up to 3 times, then reports a failure.
 - pgvector stores insights for `search_past_insights`.
 - Recommendations: candidate → `PROCEED` | `PROCEED_WITH_CONDITIONS` | `DO_NOT_PROCEED`; partner → `CONTINUE` | `CONTINUE_WITH_CONDITIONS` | `TERMINATE`; conditions required only for `*_WITH_CONDITIONS`.
-- `trigger_reason`: `new_candidate` | `change_detected` | `quarterly` | `analyst_manual`; `terminated` tickers cannot be reviewed.
+- `trigger_reason`: `new_candidate` | `change_detected` | `weak_fundamentals` | `quarterly` | `analyst_manual`; `terminated` tickers cannot be reviewed.
+- Relationship assessment for active partners, with the `relationship_concern` event (approved 2026-12-05; details in D2.20–D2.23).
 - Dashboard → FastAPI only; FastAPI → n8n webhook (`N8N_REVIEW_WEBHOOK_URL`, `http://n8n:5678/...` inside Docker).
 - One digest email per batch in Bahasa Indonesia with total score + band; no notification emails.
 
 ## 5. Inputs Needed from the Author
 
-`OPENAI_API_KEY` in `.env`; Google OAuth credentials connected in n8n for Sheets and Gmail (for WF-A and WF-D); the intake Google Sheet.
+`OPENAI_API_KEY` in `.env`; Google OAuth credentials connected in n8n for Sheets and Gmail (for WF-A and WF-D); the intake Google Sheet with the tabs `watchlist_intake` and `relationship_assessment` (2–3 example assessments for the demo, e.g. EXCL with late payments).
 
 ## 6. Open Decisions
 
@@ -65,6 +67,10 @@ WF-C Review and its sub-workflows, the agent prompts (Phase 3); the dashboard (P
 | D2.17 | WF-A intake trigger and sheet layout | Google Sheets Trigger (row added/updated) + manual trigger; one spreadsheet, tab `watchlist_intake`, header exactly as `SPEC.md` §4.1; a row is unprocessed when `processed_at` is empty or older than its last edit |
 | D2.18 | WF-B polling | Poll every 30 s, timeout 30 min; a 409 waits for the running run |
 | D2.19 | WF-D alert channel | Email to `DIGEST_RECIPIENT` with workflow name, failing node and execution URL; marks the batch `failed` when WF-C fails |
+| D2.20 | Relationship assessment fields | **Open.** Proposal: ticker, period (quarter), payment timeliness 1–5, delivery quality 1–5, incident count, previous conditions met (`yes` / `partial` / `no` / `n/a`), free-text notes, assessor |
+| D2.21 | Rule and severity of `relationship_concern` | **Open.** Proposal: opened when payment timeliness ≤ 2, delivery quality ≤ 2, or previous conditions `no`; severity MEDIUM (suggests `L1,L2`), HIGH when conditions `no` (suggests `L1,L2,L3`); one event per new assessment row |
+| D2.22 | Who may be assessed | **Open.** Proposal: active partners only; rows for candidates or unknown tickers get `intake_status = error` |
+| D2.23 | Missing assessment in a partner review | **Open.** Proposal: the review runs; the report states "no internal assessment available" |
 
 ## 7. Acceptance Criteria
 

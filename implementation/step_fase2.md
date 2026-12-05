@@ -22,6 +22,13 @@ Open decisions are listed in `fase2.md` §6. Steps marked **(author)** are built
 - **Verify:** integration tests: 409 for a ticker in an unfinished batch; unreachable webhook path; terminated ticker rejected.
 - **Depends on:** D2.1, D2.2, D2.3, D2.6, D2.10.
 
+## 2.4b Relationship assessment
+- Migration: `ops.relationship_assessments` (fields per D2.20, `created_at`, `source_sheet_row`); `gold.risk_change_events.event_type` gains `relationship_concern`.
+- `POST /relationship-assessments` (1..N sheet rows, per-row result like `POST /watchlist`); the rule of D2.21 opens the event in the same transaction; `GET /companies/{ticker}` returns the assessment history.
+- MCP tool `get_relationship_assessment(ticker)` (latest + previous row); the synthesis prompt in Phase 3 must cover it in its own report section.
+- **Verify:** unit tests for the event rule (each threshold edge, conditions `no` → HIGH); integration tests for a candidate row rejected (D2.22), a poor row opening one event, the suggestion view picking the event up.
+- **Depends on:** D2.20–D2.23.
+
 ## 2.5 L2 endpoint, article storage and event study
 - `backend/news.py`: store articles (URL unique), map to the ticker, compute t−1→t+1 and t−1→t+5 returns from `silver.price_history` (IDX calendar) plus market-model abnormal returns (D1.24: AR = R − β·R_IHSG, β = `gold.market_signals.beta_1y` of the last session before the article; a migration adds `abnormal_return_t1`, `abnormal_return_t5`, `beta_used` to `rag.news_event_returns`); `POST /reviews/items/{review_id}/web-research` validates, stores, links `review.evidence` and returns the event-study returns.
 - **Verify:** unit tests for the event study (publication on a holiday, after the close, no date, missing prices, abnormal return with a known beta, no beta available → abnormal return empty); integration test for a duplicate URL across two tickers (one article, two mappings).

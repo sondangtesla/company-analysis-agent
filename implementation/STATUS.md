@@ -1,7 +1,7 @@
 # Project Status and Hand-off
 
 **Updated:** 2026-12-05
-**Current position:** **Phase 1 implemented and verified** (2026-12-04/05), including the quantitative additions (Altman Z'', beta, relative volatility/drawdown; D1.20–D1.23) and optional `deal_value`. Migrations 001–004 applied on Neon main. Old code (`agent.py`, `ingestion.py`, `analytics.py`) stays until Phase 2.
+**Current position:** **Phase 1 complete** (2026-12-04/05), including the quantitative additions (Altman Z'', beta, relative volatility/drawdown; D1.20–D1.23) and optional `deal_value`. Migrations 001–004 applied on Neon main. Old code (`agent.py`, `ingestion.py`, `analytics.py`) stays until Phase 2.
 
 ## Where the decisions live
 
@@ -17,7 +17,7 @@
 ## Next action
 
 1. Docker and integration tests verified 2026-12-05.
-2. Author: review the seed file (purposes, deal values).
+2. Seed file approved by the author 2026-12-05; **Phase 1 complete**.
 3. Then Phase 2 (start by showing its open decisions in `fase2.md`); it also builds the abnormal returns (D1.24). Phase 4 adds the quant filters (D1.25).
 
 ## Division of work (confirmed 2026-12-04)

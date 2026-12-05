@@ -1,6 +1,6 @@
 # Phase 1: Foundation & Data Pipeline (Workflow 1, IDX)
 
-**Status:** Implemented 2026-12-04; acceptance 1, 3 and 6 verified 2026-12-05; only the author's seed review is open. All decisions D1.1–D1.25 taken (D1.20–D1.25, quantitative additions, on 2026-12-05). Report: `docs/implementation-log.md`.
+**Status:** Implemented 2026-12-04; acceptance 1, 3 and 6 verified 2026-12-05; seed file approved by the author 2026-12-05. **Phase 1 complete.** All decisions D1.1–D1.25 taken (D1.20–D1.25, quantitative additions, on 2026-12-05). Report: `docs/implementation-log.md`.
 **Planned window:** 4–6 Dec 2026
 **Note:** this phase merges the former "Phase 0 – Foundation" into Phase 1.
 **Sources:** `SPEC.md` §3, §4, §7, §8, §9 · `keputusan_awal_architecture.md` §3 and Change Log (2026-12-02 entries)
