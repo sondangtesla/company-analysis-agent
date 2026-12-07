@@ -1,6 +1,6 @@
 # Phase 4: Analyst Dashboard (Next.js)
 
-**Status:** Planned. The open decisions in §6 are asked at the start of the phase.
+**Status:** In progress. Decisions D4.1–D4.14 approved 2026-12-07 (§6).
 **Planned window:** 9–13 Dec 2026 (pages 1–2 may start once the Phase 1 APIs exist; overlaps with Phase 3)
 **Sources:** `SPEC.md` §6, §8 · `keputusan_awal_architecture.md` §6 and Change Log (2026-12-02 entries)
 
@@ -39,20 +39,26 @@ Authentication, deployment, editing the watchlist from the UI (intake is the spr
 
 ## 5. Inputs Needed from the Author
 
-Node.js installed (version per D4.1); end-to-end test of dashboard → webhook → WF-C.
+Node.js installed (v26.14.0, npm 11.21.3, checked 2026-12-07); AKRA and WIKA added through the sheet; the guard nodes in C1/C2/C3 (D4.12); the acceptance batch and the forced validation error (D4.13); end-to-end test of dashboard → webhook → WF-C.
 
-## 6. Open Decisions
+## 6. Decisions (approved 2026-12-07)
 
-| ID | Question | Recommendation |
+| ID | Question | Decision |
 |---|---|---|
-| D4.1 | Node.js version and package manager | Node 22 LTS, `npm` |
+| D4.1 | Node.js version and package manager | Node 26 (installed v26.14.0, LTS line since October 2026), `npm`. Version pinned in `package.json` `engines` and `.nvmrc`. Next.js: latest stable from `create-next-app`, versions pinned in `package.json` |
 | D4.2 | Watchlist table columns and filters | Columns: ticker, company, status, score + band, risk signal, market flags, open events, suggested modules, last decision, last reviewed. Filters: status, has suggestion, Altman zone, beta range, relative-drawdown range (D1.25). Sort: suggestions with L3 first, then lowest score |
-| D4.3 | Default checkboxes when the analyst selects a ticker | Pre-select the suggested modules; tickers without a suggestion default to L1 |
+| D4.3 | Default checkboxes when the analyst selects a ticker | Pre-select the suggested modules; tickers without a suggestion default to L1; at least one module per selected ticker |
 | D4.4 | Status refresh for running batches | Poll every 10 s while a batch is not finished |
 | D4.5 | Charts on the ticker page | One year of daily closes rebased to 100 with the IHSG line and flag markers; aspect scores as a bar chart; annual + quarterly ratio trends |
-| D4.6 | CORS | FastAPI `CORS_ORIGINS=http://localhost:3000` |
+| D4.6 | CORS | `CORS_ORIGINS=http://localhost:3000` (replaces `*` in `.env.example`) |
 | D4.7 | Visual style | shadcn/ui defaults, light and dark mode; colours: HIGH / weak red, MEDIUM / needs attention amber, LOW / healthy green |
 | D4.8 | UI text and number formatting | One dictionary file for UI strings (`id` now, `en` later); Rupiah and percentages formatted with the `id-ID` locale |
+| D4.9 | API types | Pydantic response models on the GET endpoints the dashboard uses (`/watchlist`, `/companies/{ticker}`, `/reviews`, `/reviews/{batch_id}`, `/reviews/items/{review_id}`), so `openapi-typescript` produces real types. JSON shape unchanged. Hand-written TypeScript types rejected (against the generated-types guardrail) |
+| D4.10 | Quant filters (D1.25) | Client-side filtering of the `GET /watchlist` result (13 tickers); no API change. Altman zone: safe / grey / distress; beta and relative drawdown: min–max inputs |
+| D4.11 | Public address for the demo | Stay on `localhost` (`SPEC.md` §10): the demo runs on one machine and the digest email is opened there. No tunnel service. Fallback if the email must open on a phone: ngrok static domain or Cloudflare quick tunnel (not set up) |
+| D4.12 | Batch stuck in `running` when a sub-workflow gets no `review_id` | Guard in C1, C2 and C3: an If node "review_id is empty" → Stop and Error node. The error fails the WF-C execution and WF-D fails the batch by execution ID. Native nodes only, no backend change; the D3.8 timeout stays as the safety net |
+| D4.13 | Phase 3 acceptance criteria 2 and 3 | The AKRA + GOTO + WIKA batch is started from the dashboard (also covers criteria 3 and 4 of this phase); AKRA and WIKA are added through the sheet first. Forced validation error: a temporary line in the C1 prompt makes the first answer use an invalid `tone`; the 422 → attempt 2 → `stored` path is observed in n8n, then the prompt is restored and C1 exported again |
+| D4.14 | Report page for an unfinished item | Shows the item status and the module outputs stored so far; recommendation and final decision appear once present; no error page |
 
 ## 7. Acceptance Criteria
 

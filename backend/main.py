@@ -28,6 +28,7 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 logger = logging.getLogger("counterparty_risk_api")
 
 import companies  # noqa: E402
+from api_models import BatchDetail, BatchSummary, CompanyDetail, ReviewItemReport, WatchlistRow  # noqa: E402
 import db  # noqa: E402
 import insights  # noqa: E402
 import mcp_server  # noqa: E402
@@ -180,7 +181,7 @@ def upsert_watchlist(request: WatchlistUpsertRequest) -> WatchlistUpsertResult:
                                  invalid=count("invalid_ticker"), errors=count("error"))
 
 
-@app.get("/watchlist", responses=ERROR_RESPONSES, tags=["Watchlist"])
+@app.get("/watchlist", response_model=list[WatchlistRow], responses=ERROR_RESPONSES, tags=["Watchlist"])
 def get_watchlist(include_terminated: bool = False) -> list[dict[str, Any]]:
     return watchlist.list_watchlist(include_terminated)
 
@@ -222,7 +223,7 @@ def pipeline_run(run_id: uuid.UUID) -> dict[str, Any]:
     return run
 
 
-@app.get("/companies/{ticker}", responses=ERROR_RESPONSES, tags=["Companies"])
+@app.get("/companies/{ticker}", response_model=CompanyDetail, responses=ERROR_RESPONSES, tags=["Companies"])
 def company(ticker: str) -> dict[str, Any]:
     detail = companies.company_detail(watchlist.normalize_symbol(ticker))
     if detail is None:
@@ -240,12 +241,13 @@ def create_review(request: ReviewCreateIn) -> dict[str, Any]:
     return reviews.create_batch(request.items)
 
 
-@app.get("/reviews", responses=ERROR_RESPONSES, tags=["Reviews"])
+@app.get("/reviews", response_model=list[BatchSummary], responses=ERROR_RESPONSES, tags=["Reviews"])
 def list_reviews(limit: int = 50) -> list[dict[str, Any]]:
     return reviews.list_batches(limit)
 
 
-@app.get("/reviews/items/{review_id}", responses=ERROR_RESPONSES, tags=["Reviews"])
+@app.get("/reviews/items/{review_id}", response_model=ReviewItemReport, responses=ERROR_RESPONSES,
+         tags=["Reviews"])
 def review_item(review_id: uuid.UUID) -> dict[str, Any]:
     return reviews.get_item(review_id)
 
@@ -275,7 +277,7 @@ def post_failure(review_id: uuid.UUID, body: FailureIn) -> dict[str, Any]:
     return reviews.store_failure(review_id, body)
 
 
-@app.get("/reviews/{batch_id}", responses=ERROR_RESPONSES, tags=["Reviews"])
+@app.get("/reviews/{batch_id}", response_model=BatchDetail, responses=ERROR_RESPONSES, tags=["Reviews"])
 def review_batch(batch_id: uuid.UUID) -> dict[str, Any]:
     """Batch status and items; digest payload + HTML once the batch awaits a decision."""
     return reviews.get_batch(batch_id)

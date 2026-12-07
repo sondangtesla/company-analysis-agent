@@ -174,7 +174,7 @@ Gold numbers are always passed as context, even when L1 is not selected.
 ### 5.7 Digest email and decisions
 - One email per batch to `DIGEST_RECIPIENT`: **Needs decision** (sorted HIGH → LOW), then **No material change (FYI)**; one row per ticker (risk badge, total score + band, recommendation, headline, key changes); a link per ticker to its dashboard report page; a footer noting that the analysis is automated and supports, not replaces, the decision. Text in Bahasa Indonesia.
 - n8n decision form (Gmail send-and-wait; the email carries a text summary because the node escapes HTML, and the form page shows the HTML digest): one dropdown per ticker pre-filled with the AI recommendation, "approve all as recommended", and optional notes.
-- n8n calls `POST /reviews/{batch_id}/email-sent` right before sending the digest (`email_sent_at`). The decision form waits up to 7 days; afterwards the batch stays `awaiting_decision` and decisions can be sent from the dashboard.
+- n8n calls `POST /reviews/{batch_id}/email-sent` right before sending the digest (`email_sent_at`). The decision form waits up to 7 days; afterwards the batch stays `awaiting_decision` and decisions can then be sent through `POST /reviews/{batch_id}/decisions` (Swagger).
 - `POST /reviews/{batch_id}/decisions` stores the decisions. Decisions may be partial; the batch becomes `decided` when every item has one. Watchlist status: `PROCEED*` → `active_partner`; `DO_NOT_PROCEED` and `CONTINUE*` → unchanged; `TERMINATE` → `terminated`. `last_reviewed_at` is set at decision time and `next_quarterly_review_at` = decision + 90 days for active partners. The linked events are `closed`. `decided_by` = the form responder's email, else `DIGEST_RECIPIENT`. Report links use `DASHBOARD_BASE_URL/reports/{review_id}`. No notification emails; decisions appear on the dashboard.
 
 ### 5.8 MCP tools
@@ -190,12 +190,12 @@ Served by FastAPI at `/mcp` (streamable HTTP), consumed by the synthesis agent t
 Every call requires the `X-Webhook-Secret` header.
 
 ## 6. Analyst Dashboard (Next.js)
-1. **Watchlist:** status, total score + band, latest signals, open events, suggested modules, last decision; select tickers + modules → Run review.
+1. **Watchlist:** status, total score + band, latest signals, open events, suggested modules, last decision; filters for status, suggestion, Altman zone, beta range and relative-drawdown range; select tickers + modules (suggested modules pre-selected) → Run review.
 2. **Ticker detail:** price chart with the IHSG comparison line, aspect scores, ratio trends, flags, data-quality issues, review history.
 3. **Review batches:** batch status and per-ticker results.
 4. **Report:** module outputs with citations, L3 checks (figures match, auditor's opinion, going concern), event-study results, Gemini Notebook link, recommendation, final decision.
 
-UI text in Bahasa Indonesia (configurable). Guardrails: shadcn/ui, API types generated from the FastAPI OpenAPI schema, no more than these four pages in the MVP.
+UI text in Bahasa Indonesia (configurable). Guardrails: shadcn/ui, API types generated from the FastAPI OpenAPI schema (the GET endpoints the dashboard reads declare response models), the dashboard calls FastAPI only, no more than these four pages in the MVP.
 
 ## 7. Data Model (Neon Postgres)
 ```text
@@ -283,6 +283,7 @@ review.evidence            id PK, review_id FK, article_id FK (articles used by 
 - Unit tests for ratios, market signals, quantitative score, event study, change detection, MCP tools and output validation; n8n workflows are exported to `n8n/workflows/` and reviewed.
 - Evaluation includes about 30 manually labelled articles for L2 relevance and insight quality.
 - Market and language configuration: `MARKET_SUFFIX=.JK`, `MARKET_BENCHMARK=^JKSE`, `MARKET_CALENDAR=XIDX`, `MARKET_CURRENCY=IDR`, `OUTPUT_LANGUAGE=id`, `SEED_FILE`.
+- CORS: `CORS_ORIGINS=http://localhost:3000` (the dashboard origin).
 - n8n-called write endpoints and `/mcp` require the `X-Webhook-Secret` header (`WEBHOOK_SHARED_SECRET`); FastAPI sends it on the webhook call.
 - Secrets only in `.env` (`DATABASE_URL`, `OPENAI_API_KEY` for the FastAPI embeddings, `DIGEST_RECIPIENT`, `WEBHOOK_SHARED_SECRET`, `N8N_REVIEW_WEBHOOK_URL`, ...); API keys for OpenAI (agents), Gemini and Tavily and the Gemini Notebook OAuth live as n8n credentials.
 - LLM cost in `llm_usage` from env prices: `LLM_PRICE_INPUT_PER_1M`, `LLM_PRICE_OUTPUT_PER_1M`, `GEMINI_PRICE_INPUT_PER_1M`, `GEMINI_PRICE_OUTPUT_PER_1M`, `EMBEDDING_PRICE_PER_1M`.
@@ -290,7 +291,7 @@ review.evidence            id PK, review_id FK, article_id FK (articles used by 
 ## 10. Scope
 - **MVP / capstone version (before 2026-12-16):** IDX market, everything in sections 4–9, a seed of 10 partners (TLKM, ASII, ICBP, KLBF, ANTM, UNVR, SMGR, AMRT, JSMR, EXCL) plus 3 case-study candidates added through the sheet during the demo (AKRA, WIKA, GOTO).
 - **After the bootcamp:** US-market version (configuration + seed), quarterly review schedule.
-- **Demo:** local only: `docker compose up` starts n8n (:5678) and the FastAPI `api` service (:8000); Next.js runs with `npm run dev` (:3000); email links use `localhost`.
+- **Demo:** local only: `docker compose up` starts n8n (:5678) and the FastAPI `api` service (:8000); Next.js runs with `npm run dev` (:3000); email, form and report links use `localhost`, so the digest email is opened on the demo machine.
 
 ## 11. Repository Structure
 ```text
