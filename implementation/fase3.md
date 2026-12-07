@@ -45,7 +45,7 @@ The dashboard (Phase 4); evaluation runs (Phase 5).
 | ID | Question | Decision |
 |---|---|---|
 | D3.1 | Gemini model for L3 | A Flash-class model for cost and speed; switch to a Pro-class model if page citations fail the spot check on the case studies |
-| D3.2 | OpenAI model for C1 and C3 | `gpt-4.1-mini` |
+| D3.2 | OpenAI model for C1 and C3 | `gpt-4.1-mini`. **Deviation 2026-12-07:** `gpt-4.1-mini` is not available to the project API key; C1 and C3 use `gpt-6.1-sol` without a temperature setting (the model rejects it). `LLM_PRICE_*` in `.env` must hold its prices |
 | D3.3 | Item execution | Sequentially, one ticker at a time (Loop Over Items); a failed item does not stop the batch |
 | D3.4 | Decision form mechanism | Gmail "Send and Wait for Response" with a custom form defined as JSON from an expression (one dropdown per ticker); fall back to an n8n Form Trigger page linked from the email if the dynamic form proves unreliable |
 | D3.5 | Newest PDF in a Drive folder | The PDF with the latest `modifiedTime` |

@@ -1,6 +1,6 @@
 # Prompt: L2 Web Research (C1)
 
-Used by the **AI Agent** node of `C1 Web research` (OpenAI `gpt-4.1-mini`, D3.2) with one tool: the HTTP Request Tool `tavily_search` (D3.12). The output is posted as the raw body of `POST /reviews/items/{review_id}/web-research` and validated by `WebResearchOut` (`backend/schemas.py`).
+Used by the **AI Agent** node of `C1 Web research` (OpenAI `gpt-6.1-sol`, D3.2 deviation) with one tool: the HTTP Request Tool `tavily_search` (D3.12). The output is posted as the raw body of `POST /reviews/items/{review_id}/web-research` and validated by `WebResearchOut` (`backend/schemas.py`).
 
 Placeholders in `{braces}` are filled by n8n expressions; the C1 node guide lists the exact expressions.
 

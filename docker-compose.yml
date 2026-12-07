@@ -24,9 +24,7 @@ services:
       - N8N_COMMUNITY_PACKAGES_ENABLED=true
       # Reinstall community nodes (stored in the volume) automatically if the image is updated.
       - N8N_REINSTALL_MISSING_PACKAGES=true
-      # Keys and settings read in n8n expressions via {{ $env.* }}.
-      - TAVILY_API_KEY=${TAVILY_API_KEY:-}
-      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      # Settings read in n8n expressions via {{ $env.* }}. API keys live as n8n credentials (D3.17).
       - DIGEST_RECIPIENT=${DIGEST_RECIPIENT:-}
       # Store binary data (uploaded PDFs) on disk instead of in memory.
       - N8N_DEFAULT_BINARY_DATA_MODE=filesystem

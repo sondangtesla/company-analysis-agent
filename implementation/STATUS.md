@@ -1,7 +1,7 @@
 # Project Status and Hand-off
 
-**Updated:** 2026-12-05
-**Current position:** **Phase 3 in progress** (2026-12-05): decisions D3.1–D3.17 approved; part B done (backend adjustments, migration 006 on the test branch, SPEC updated); part C done (prompts in `n8n/prompts/`, examples validated). Next: part D (C1 draft JSON and guide). **Phase 2 complete** (2026-12-05): review backend, relationship assessment, MCP server and digest; WF-D, WF-B and WF-A published and exported (review notes in `docs/implementation-log.md`). **Phase 1 complete** (2026-12-04/05). Migrations 001–005 applied on Neon main (006 pending).
+**Updated:** 2026-12-07
+**Current position:** **Phase 3 in progress** (2026-12-05): decisions D3.1–D3.17 approved; part B done (backend adjustments, migration 006 on the test branch, SPEC updated); part C done (prompts in `n8n/prompts/`, examples validated). Part D drafted (`n8n/workflows/c1_web_research.json`, `docs/n8n-guide-phase3.md` §0–§2); Google OAuth app published (*In production*, D3.16; home page and privacy policy on a personal GitHub Pages site); C1 tested (Return stored on GOTO) and exported, export reviewed; model `gpt-6.1-sol` (D3.2 deviation). Next: part E (C2). **Phase 2 complete** (2026-12-05): review backend, relationship assessment, MCP server and digest; WF-D, WF-B and WF-A published and exported (review notes in `docs/implementation-log.md`). **Phase 1 complete** (2026-12-04/05). Migrations 001–006 applied on Neon main.
 
 ## Where the decisions live
 

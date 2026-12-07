@@ -1,6 +1,6 @@
 # Prompt: Synthesis (C3)
 
-Used by the **AI Agent** node of `C3 Synthesis` (OpenAI `gpt-4.1-mini`, D3.2) with the **MCP Client Tool** connected to `http://api:8000/mcp` (Header Auth `FastAPI secret`). The output is posted as the raw body of `POST /reviews/items/{review_id}/assessment` and validated by `AssessmentOut` plus the checks against the stored item (`backend/reviews.py`).
+Used by the **AI Agent** node of `C3 Synthesis` (OpenAI `gpt-6.1-sol`, D3.2 deviation) with the **MCP Client Tool** connected to `http://api:8000/mcp` (Header Auth `FastAPI secret`). The output is posted as the raw body of `POST /reviews/items/{review_id}/assessment` and validated by `AssessmentOut` plus the checks against the stored item (`backend/reviews.py`).
 
 | Placeholder | Source |
 |---|---|
