@@ -51,7 +51,7 @@ WORKFLOW 2: RISK REVIEW (analyst-triggered)
   n8n: GET /reviews/{batch_id}
        per item:
          L2: AI Agent (OpenAI + Tavily) ──► POST /reviews/items/{review_id}/web-research (event study)
-         L3: Drive PDF ──► Gemini ──► Gemini Notebook ──► POST /reviews/items/{review_id}/document-analysis
+         L3: Drive PDF ──► Gemini Notebook (create, PDF) ──► Gemini ──► POST /reviews/items/{review_id}/document-analysis ──► notebook findings source
          synthesis: AI Agent (OpenAI) ◄──MCP──► Python tools
                     ──► POST /reviews/items/{review_id}/assessment (Pydantic; 422 → retry, max 3)
        batch done ──► digest (HTML from FastAPI) ──► Gmail send-and-wait form
@@ -150,7 +150,7 @@ Gold numbers are always passed as context, even when L1 is not selected.
 
 ### 5.4 Document analysis (L3)
 - n8n resolves `report_location` (file, or newest PDF in a folder), downloads the PDF from Drive, sends it to Gemini with the L3 prompt, and posts the result to `POST /reviews/items/{review_id}/document-analysis`.
-- n8n then creates a Gemini Notebook (official Gemini Notebook API, OAuth) with the PDF and the insights as sources and sends its `notebook_url`. If notebook creation fails, the review continues without the link.
+- Before the analysis n8n creates a Gemini Notebook (official Gemini Notebook API, OAuth) and uploads the PDF; `notebook_url` is sent with `POST document-analysis`, and after it is accepted the validated findings are added as one Markdown source. Any notebook failure leaves the review running without the link.
 - If `report_location` is empty, the review records the missing report as a diligence gap.
 - Page citations from Gemini are not machine-verified (known weakness, checked in the evaluation).
 

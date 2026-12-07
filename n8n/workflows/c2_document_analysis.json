@@ -1,0 +1,1632 @@
+{
+  "name": "C2 Document analysis",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## C2 Document analysis (sub-workflow of WF-C)\n1. get_review_context / get_module_results: Header Auth `FastAPI secret`.\n2. Drive nodes: credential `Google Drive`.\n3. Analyze report: credential `Gemini`, pick the Flash model (D3.1).\n4. Notebook nodes: OAuth2 credential `Gemini Notebook` (scope notebook); `GOOGLE_CLOUD_PROJECT` in `.env`.\n5. POST nodes: `FastAPI secret`.\n6. Settings > Error Workflow = WF-D Errors. Save.\n\nNo report location: returns `no_report` (C3 records the gap). Notebook steps may fail without failing the review (D3.18). Max 3 Gemini attempts; errors go to POST failure (D3.14).",
+        "height": 380,
+        "width": 460
+      },
+      "id": "ddb3c8e3-53ad-4e27-87dd-5dca1819fbe8",
+      "name": "Setup notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "review_id"
+            },
+            {
+              "name": "ticker"
+            },
+            {
+              "name": "company_name"
+            },
+            {
+              "name": "review_type"
+            },
+            {
+              "name": "evaluation_purpose"
+            },
+            {
+              "name": "deal_value",
+              "type": "any"
+            },
+            {
+              "name": "trigger_reason"
+            }
+          ]
+        }
+      },
+      "id": "34d6acf9-0c7f-4d29-91ca-7897f4d93dca",
+      "name": "When called by WF-C",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "endpointUrl": "={{ $env.FASTAPI_BASE_URL }}/mcp",
+        "authentication": "headerAuth",
+        "tool": {
+          "__rl": true,
+          "mode": "id",
+          "value": "get_review_context"
+        },
+        "inputMode": "json",
+        "jsonInput": "={{ JSON.stringify({ review_id: $('When called by WF-C').first().json.review_id }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "f11b7a58-a092-4dac-b164-7438a45ff212",
+      "name": "get_review_context",
+      "type": "@n8n/n8n-nodes-langchain.mcpClient",
+      "typeVersion": 1.1,
+      "position": [
+        240,
+        480
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "iEyhtKjY6jUwamgR",
+          "name": "FastAPI secret"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "endpointUrl": "={{ $env.FASTAPI_BASE_URL }}/mcp",
+        "authentication": "headerAuth",
+        "tool": {
+          "__rl": true,
+          "mode": "id",
+          "value": "get_module_results"
+        },
+        "inputMode": "json",
+        "jsonInput": "={{ JSON.stringify({ review_id: $('When called by WF-C').first().json.review_id }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "0bf3388b-2a86-4ee4-b839-ae78b6dbbfdc",
+      "name": "get_module_results",
+      "type": "@n8n/n8n-nodes-langchain.mcpClient",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        480
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "iEyhtKjY6jUwamgR",
+          "name": "FastAPI secret"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "52bc9cec-f658-49dc-a257-5e3fcc82d0cc",
+              "name": "report_location",
+              "value": "={{ String(($('get_review_context').first().json.content?.[0]?.text ?? $('get_review_context').first().json.structuredContent ?? {}).report_location ?? '').trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "6f1d138b-d210-44bb-9fe5-883a4e4428b2",
+              "name": "folder_id",
+              "value": "={{ (String(($('get_review_context').first().json.content?.[0]?.text ?? $('get_review_context').first().json.structuredContent ?? {}).report_location ?? '').trim().match(/\\/folders\\/([A-Za-z0-9_-]+)/) ?? [])[1] ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "3a9d9644-f346-4283-b2cd-30e14739a38d",
+              "name": "file_id",
+              "value": "={{ (String(($('get_review_context').first().json.content?.[0]?.text ?? $('get_review_context').first().json.structuredContent ?? {}).report_location ?? '').trim().match(/\\/d\\/([A-Za-z0-9_-]+)/) ?? String(($('get_review_context').first().json.content?.[0]?.text ?? $('get_review_context').first().json.structuredContent ?? {}).report_location ?? '').trim().match(/[?&]id=([A-Za-z0-9_-]+)/) ?? String(($('get_review_context').first().json.content?.[0]?.text ?? $('get_review_context').first().json.structuredContent ?? {}).report_location ?? '').trim().match(/^([A-Za-z0-9_-]{20,})$/) ?? [])[1] ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "4bd933c0-9b14-4b89-b4d8-a5c803bfec3b",
+              "name": "gold_context",
+              "value": "={{ JSON.stringify(($('get_review_context').first().json.content?.[0]?.text ?? $('get_review_context').first().json.structuredContent ?? {}).gold_snapshot ?? null, null, 1) }}",
+              "type": "string"
+            },
+            {
+              "id": "d3743153-9d19-4cd7-bda5-4354cbcc42c4",
+              "name": "news_context",
+              "value": "={{ ($('get_module_results').first().json.content?.[0]?.text ?? $('get_module_results').first().json.structuredContent ?? {}).web_research ? JSON.stringify({ main_themes: ($('get_module_results').first().json.content?.[0]?.text ?? $('get_module_results').first().json.structuredContent ?? {}).web_research.main_themes, overall_tone: ($('get_module_results').first().json.content?.[0]?.text ?? $('get_module_results').first().json.structuredContent ?? {}).web_research.overall_tone, insights: ($('get_module_results').first().json.content?.[0]?.text ?? $('get_module_results').first().json.structuredContent ?? {}).web_research.insights }, null, 1) : 'L2 was not selected.' }}",
+              "type": "string"
+            },
+            {
+              "id": "4d2c3110-3b49-4cb1-8cd0-fe8ba6aa6da7",
+              "name": "notebook_title",
+              "value": "={{ $('When called by WF-C').first().json.ticker.replace(/\\.JK$/, '') + ' review ' + $now.setZone('Asia/Jakarta').toISODate() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f67c22b3-fee9-477e-8980-53601636ea83",
+      "name": "Context",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        720,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "6db2a7ce-e339-4fee-bdbc-9f1ff7ae8f20",
+                    "leftValue": "={{ $json.report_location }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "empty",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "no report"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "586e47ef-617c-467e-862c-263bfd59bb81",
+                    "leftValue": "={{ $json.folder_id }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "notEmpty",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "folder"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "9e4df4cb-db70-49a1-a8f7-72eb78916dfd",
+                    "leftValue": "={{ $json.file_id }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "notEmpty",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "file"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "unreadable link"
+        }
+      },
+      "id": "94c4a293-93eb-46df-bcb5-a72f3aabddae",
+      "name": "Location type",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        960,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b886fea6-3fe1-4e69-99b9-859934644a6e",
+              "name": "status",
+              "value": "no_report",
+              "type": "string"
+            },
+            {
+              "id": "e92c3c5b-d33e-42a6-85b5-b2c82e269506",
+              "name": "review_id",
+              "value": "={{ $('When called by WF-C').first().json.review_id }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "fd7a2aaa-e3c6-4caf-b5fe-de26f9a732e0",
+      "name": "Return no report",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1200,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/drive/v3/files",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "='{{ $json.folder_id }}' in parents and mimeType = 'application/pdf' and trashed = false"
+            },
+            {
+              "name": "orderBy",
+              "value": "modifiedTime desc"
+            },
+            {
+              "name": "pageSize",
+              "value": "1"
+            },
+            {
+              "name": "fields",
+              "value": "files(id,name,modifiedTime)"
+            },
+            {
+              "name": "supportsAllDrives",
+              "value": "true"
+            },
+            {
+              "name": "includeItemsFromAllDrives",
+              "value": "true"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "01aee4f3-eb2e-4320-a01f-5ab2d0eeefb8",
+      "name": "Newest PDF in folder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        400
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "9Ik0hddb6L8TNq9M",
+          "name": "Google Drive account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "url": "=https://www.googleapis.com/drive/v3/files/{{ $json.file_id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "id,name,mimeType"
+            },
+            {
+              "name": "supportsAllDrives",
+              "value": "true"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "861b85bb-9f4a-4b09-9bfd-7e386584ef5a",
+      "name": "File metadata",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        608
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "9Ik0hddb6L8TNq9M",
+          "name": "Google Drive account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "2c9d1ea3-2f34-4fde-ab3d-7b100aa9aee9",
+              "leftValue": "={{ $json.files }}",
+              "operator": {
+                "type": "array",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "a446f181-afdf-4c47-95be-c01bdaa786cd",
+      "name": "PDF found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1440,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0d48548e-0b6c-4275-89e6-7d4743ed484e",
+              "name": "file_id",
+              "value": "={{ $json.files ? $json.files[0].id : $json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "7ab4301f-efa1-4b85-b2a6-d6ffcd5f70e1",
+              "name": "file_name",
+              "value": "={{ $json.files ? $json.files[0].name : $json.name }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "59a35203-7da1-4f69-8419-9661caf6f071",
+      "name": "Report file",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1680,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://notebook.googleapis.com/v1/notebooks",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-goog-user-project",
+              "value": "={{ $env.GOOGLE_CLOUD_PROJECT }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ display_name: $('Context').first().json.notebook_title }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "2c6fb791-f714-4ef2-a71d-7e604c70dfc7",
+      "name": "Create notebook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1920,
+        480
+      ],
+      "credentials": {
+        "oAuth2Api": {
+          "id": "r4jxyujk7KvGJzGL",
+          "name": "Gemini Notebook"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "3ffc741d-ff3e-46b9-86d6-0e504e8519ae",
+              "name": "notebook_name",
+              "value": "={{ $json.name ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "1463cefe-5a1c-46ad-b038-97b9b08c94cf",
+              "name": "notebook_error",
+              "value": "={{ $json.error ? ($json.error.message ?? JSON.stringify($json.error)) : '' }}",
+              "type": "string"
+            },
+            {
+              "id": "fbd31f9b-6973-4f8d-9b98-2f122c12d147",
+              "name": "notebook_url",
+              "value": "={{ $json.name ? 'https://notebook.google.com/notebook/' + $json.name.split('/')[1] : null }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1a6c4c73-6c92-46cf-9169-65e2d767f7c5",
+      "name": "Notebook link",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2160,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Report file').first().json.file_id }}"
+        },
+        "options": {}
+      },
+      "id": "b30aa5a5-4000-42ce-bd8a-5cce0ea69e3a",
+      "name": "Download PDF",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        2400,
+        480
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "9Ik0hddb6L8TNq9M",
+          "name": "Google Drive account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://notebook.googleapis.com/upload/v1/{{ $('Notebook link').first().json.notebook_name }}/sources:upload",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "uploadType",
+              "value": "media"
+            },
+            {
+              "name": "source.displayName",
+              "value": "={{ $('Report file').first().json.file_name }}"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-goog-user-project",
+              "value": "={{ $env.GOOGLE_CLOUD_PROJECT }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/pdf"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "binaryData",
+        "inputDataFieldName": "data",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "9d1928a9-747f-430a-abde-e7b78942a890",
+      "name": "Upload PDF to notebook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2640,
+        256
+      ],
+      "credentials": {
+        "oAuth2Api": {
+          "id": "r4jxyujk7KvGJzGL",
+          "name": "Gemini Notebook"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "42e69112-07a4-45a6-9755-bf445baed40e",
+              "name": "attempt",
+              "value": "=1",
+              "type": "number"
+            },
+            {
+              "id": "2a784838-c893-44d2-b6b2-a7586d81f278",
+              "name": "validation_errors",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "ad008ae8-2c58-4703-8430-fda974d9cdc0",
+              "name": "previous_output",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "97e8da41-a943-4cd5-8d9d-5a34336bc21b",
+      "name": "First attempt",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2640,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6b403faf-3235-4323-9faa-804fed224b0b",
+              "name": "prompt",
+              "value": "={{ `You are a financial due-diligence analyst. You read the attached annual report of an Indonesian listed company and answer fixed questions. Every statement must be supported by the report; you never invent figures, pages or facts.\\n\\nPAGE NUMBERS\\n- page_number = the page of the PDF file as counted by a PDF viewer (first page of the file = 1), NOT the number printed on the page. Use the page where the statement or figure actually appears.\\n- section = the heading of the part of the report (e.g. \"Laporan Auditor Independen\", \"Analisis dan Pembahasan Manajemen\", \"Catatan 25 - Pinjaman Bank\").\\n- If the report does not contain the information, set \"not_found\": true and leave page_number out. A \"not found\" answer is correct and expected; a guessed page is a serious error.\\n\\nQUESTIONS\\n(a) disclosed_risks: Which risks seen in the news themes and in the quantitative data (flags, weak scores, market signals) does the report already disclose (risk-management chapter, notes, contingencies)? One finding per risk: what the report says, or \"not_found\": true with a finding that states the risk is not disclosed.\\n(b) narrative_vs_numbers: Does management's narrative (letters, MD&A) contradict the financial statements? Name each claim and the numbers that support or contradict it. If you find no contradiction, give one finding that says so, citing the pages you compared.\\n(c) new_insights: What does the report reveal that neither the quantitative data nor the news showed? E.g. related-party transactions, covenant breaches, contingent liabilities, concentration of customers or suppliers, ownership changes, subsequent events. 1 to 5 findings.\\n- Each finding: \"finding\" (what the report says), \"why_it_matters\" (for the relationship, calibrated by review type, evaluation purpose and deal value), page_number, section.\\n\\nFIGURE CHECKS (exactly three, one per metric)\\n- revenue: total revenue (\"Pendapatan\" / \"Penjualan\" / \"Pendapatan usaha\") of the fiscal year in the consolidated statement of profit or loss.\\n- net_income: profit for the year attributable to owners of the parent (\"Laba (rugi) tahun berjalan yang dapat diatribusikan kepada pemilik entitas induk\"); a loss is negative.\\n- total_assets: \"Jumlah aset\" at the end of the fiscal year in the consolidated statement of financial position.\\n- report_value = the FULL amount in IDR. Statements are often \"dalam jutaan Rupiah\" (millions) or \"dalam miliar\": multiply accordingly (e.g. 15.234.567 in millions = 15234567000000). Use the current fiscal year column, not the comparative year.\\n- If the figure is not in the report or not in IDR, \"not_found\": true and leave report_value and page_number out.\\n\\nAUDITOR'S OPINION (from the independent auditor's report)\\n- opinion: \"unqualified\" (wajar tanpa modifikasian), \"unqualified_with_emphasis\" (wajar tanpa modifikasian with a \"Penekanan suatu hal\" or material-uncertainty paragraph), \"qualified\" (wajar dengan pengecualian), \"adverse\" (tidak wajar), \"disclaimer\" (tidak menyatakan pendapat), or \"not_found\".\\n- auditor: the public accounting firm (KAP) name; page_number: page of the opinion paragraph.\\n\\nGOING CONCERN\\n- doubt: \"yes\" when the auditor or the notes report a material uncertainty about going concern (\"ketidakpastian material terkait kelangsungan usaha\"), \"no\" when the report contains no such statement, \"not_found\" when the auditor's report and the going-concern notes are not in the file.\\n- detail: one sentence; page_number is required for \"yes\".\\n\\nCONTEXT USE\\n- The quantitative data and news below are context only. Do not copy them as report findings; cite the report.\\n- fiscal_year = the year of the financial statements in the report (e.g. 2025).\\n\\nOUTPUT\\n- Write every text field in Bahasa Indonesia.\\n- Return ONLY one JSON object, no Markdown, no comments, exactly these fields:\\n{\\n  \"fiscal_year\": int,\\n  \"disclosed_risks\": [ { \"finding\": str, \"why_it_matters\": str|null, \"page_number\": int|null, \"section\": str|null, \"not_found\": bool } ],\\n  \"narrative_vs_numbers\": [ same shape ],\\n  \"new_insights\": [ same shape ],\\n  \"figure_checks\": [ { \"metric\": \"revenue\"|\"net_income\"|\"total_assets\", \"report_value\": number|null, \"page_number\": int|null, \"not_found\": bool } ],\\n  \"auditor_opinion\": { \"opinion\": str, \"auditor\": str|null, \"page_number\": int|null },\\n  \"going_concern\": { \"doubt\": \"yes\"|\"no\"|\"not_found\", \"detail\": str|null, \"page_number\": int|null }\\n}\\n- Every list needs at least one item. No other fields.\\n\\nCompany: ${$('When called by WF-C').first().json.company_name} (${$('When called by WF-C').first().json.ticker})\\nReview type: ${$('When called by WF-C').first().json.review_type}; evaluation purpose: ${$('When called by WF-C').first().json.evaluation_purpose}; deal value (IDR): ${$('When called by WF-C').first().json.deal_value ?? 'not set'}\\nReport file: ${$('Report file').first().json.file_name}\\n\\nQuantitative data (gold snapshot):\\n${$('Context').first().json.gold_context}\\n\\nNews analysis (L2):\\n${$('Context').first().json.news_context}\\n\\nRead the attached report and return the JSON object.` + ($json.attempt > 1 ? `\\n\\nYour previous output was rejected by the validator. Fix ONLY what the errors describe, keep everything that was valid, and return the full corrected JSON object (no Markdown).\\n\\nErrors:\\n${$json.validation_errors}\\n\\nPrevious output:\\n${$json.previous_output}` : '') }}",
+              "type": "string"
+            },
+            {
+              "id": "278f5217-ab71-4796-9793-6fd3c84027e4",
+              "name": "data",
+              "value": "={{ $('Download PDF').first().binary.data }}",
+              "type": "binary"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "c861e7a8-b4b7-4db0-bcdf-093e8e1617b2",
+      "name": "Build prompt",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2880,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3.5-flash",
+          "mode": "list",
+          "cachedResultName": "Gemini 3.5 Flash"
+        },
+        "text": "={{ $json.prompt }}",
+        "inputType": "binary",
+        "simplify": false,
+        "options": {
+          "maxOutputTokens": 16384
+        }
+      },
+      "id": "4c56b742-6cb4-4d29-8bf2-05b81a369f17",
+      "name": "Analyze report",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        3120,
+        480
+      ],
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Mh1oxMwDL2OGhuJo",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8677e96f-7724-433f-a068-0807ee7ce67b",
+              "name": "output_text",
+              "value": "={{ ($json.candidates?.[0]?.content?.parts ?? []).filter(p => !p.thought).map(p => p.text ?? '').join('').trim().replace(/^```[A-Za-z0-9_-]*[ \\t]*\\r?\\n?/, '').replace(/\\r?\\n?[ \\t]*```$/, '').trim() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d49824a8-f4e0-4d9f-a5b6-d0cc40b06ac0",
+      "name": "Read output",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3360,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2b32d26c-6be1-4d47-89f9-33bc7fd019dd",
+              "name": "body",
+              "value": "={{ $json.output_text.startsWith('{') ? '{' + JSON.stringify({ report_file_name: $('Report file').first().json.file_name, notebook_url: $('Notebook link').first().json.notebook_url, llm_usage: [{ step: 'document_analysis', provider: 'gemini', model: $('Analyze report').item.json.modelVersion ?? null, input_tokens: $('Analyze report').item.json.usageMetadata?.promptTokenCount ?? 0, output_tokens: ($('Analyze report').item.json.usageMetadata?.candidatesTokenCount ?? 0) + ($('Analyze report').item.json.usageMetadata?.thoughtsTokenCount ?? 0) }] }).slice(1, -1) + ',' + $json.output_text.slice(1) : $json.output_text }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "39c1dd2c-0de7-4887-8dda-bd6e12545eb1",
+      "name": "Build body",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3600,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL }}/reviews/items/{{ $('When called by WF-C').first().json.review_id }}/document-analysis",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 120000
+        }
+      },
+      "id": "28eba990-b3bc-40ec-98a0-ff276edc1232",
+      "name": "POST document-analysis",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3840,
+        416
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "iEyhtKjY6jUwamgR",
+          "name": "FastAPI secret"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "7cb6e10c-89c2-4256-bfd1-c147c5f01dd2",
+                    "leftValue": "={{ $json.statusCode }}",
+                    "operator": {
+                      "type": "number",
+                      "operation": "equals"
+                    },
+                    "rightValue": 200
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "stored"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "f249653b-4c00-461a-a7c8-c099a29be776",
+                    "leftValue": "={{ $json.statusCode }}",
+                    "operator": {
+                      "type": "number",
+                      "operation": "equals"
+                    },
+                    "rightValue": 422
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "invalid"
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "other error"
+        }
+      },
+      "id": "447792b4-5597-49bf-9ebc-0d952a5db777",
+      "name": "Result",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        4080,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "497f9273-a0f1-4815-b656-585bfbb411f9",
+              "leftValue": "={{ $('Notebook link').first().json.notebook_name }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "ea2f36f7-6611-4116-b2be-247c094c8ca3",
+      "name": "Notebook created?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4320,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://notebook.googleapis.com/v1/{{ $('Notebook link').first().json.notebook_name }}/sources",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-goog-user-project",
+              "value": "={{ $env.GOOGLE_CLOUD_PROJECT }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ display_name: 'L3 findings ' + $('When called by WF-C').first().json.ticker, mime_type: 'text/markdown', text_content: { content: (() => { const d = JSON.parse($('Build body').item.json.body); const f = x => '- ' + x.finding + (x.not_found ? ' (not found in the report)' : ' (p.' + x.page_number + (x.section ? ', ' + x.section : '') + ')') + (x.why_it_matters ? '\\n  ' + x.why_it_matters : ''); return ['# ' + $('When called by WF-C').first().json.company_name + ' (' + $('When called by WF-C').first().json.ticker + '): L3 document analysis', 'Fiscal year ' + d.fiscal_year + '. Auditor opinion: ' + d.auditor_opinion.opinion + (d.auditor_opinion.auditor ? ' (' + d.auditor_opinion.auditor + ')' : '') + '. Going-concern doubt: ' + d.going_concern.doubt + '.', '## Disclosed risks', d.disclosed_risks.map(f).join('\\n'), '## Narrative vs numbers', d.narrative_vs_numbers.map(f).join('\\n'), '## New insights', d.new_insights.map(f).join('\\n')].join('\\n\\n'); })() } }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "03384d44-fce1-4582-944c-6f1d233ff276",
+      "name": "Add findings to notebook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4560,
+        160
+      ],
+      "credentials": {
+        "oAuth2Api": {
+          "id": "r4jxyujk7KvGJzGL",
+          "name": "Gemini Notebook"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4329fa4e-9053-48e6-ba52-3174983eecd3",
+              "name": "status",
+              "value": "stored",
+              "type": "string"
+            },
+            {
+              "id": "f5b41a96-3e2e-498b-9634-64a0128c5aca",
+              "name": "review_id",
+              "value": "={{ $('When called by WF-C').first().json.review_id }}",
+              "type": "string"
+            },
+            {
+              "id": "53acc01b-4497-439a-b498-10b7231ced8d",
+              "name": "attempts",
+              "value": "={{ $('Build prompt').last().json.attempt }}",
+              "type": "number"
+            },
+            {
+              "id": "8e87b64f-42ee-4edd-819d-94f9735c5aa9",
+              "name": "insights_stored",
+              "value": "={{ $('POST document-analysis').last().json.body.insights_stored }}",
+              "type": "number"
+            },
+            {
+              "id": "a64894b6-c1a4-48dd-b821-b61c6ace0cd4",
+              "name": "report_file_name",
+              "value": "={{ $('Report file').first().json.file_name }}",
+              "type": "string"
+            },
+            {
+              "id": "c3af6e76-fbe5-4239-a82d-242314c61b2a",
+              "name": "notebook_url",
+              "value": "={{ $('Notebook link').first().json.notebook_url }}",
+              "type": "string"
+            },
+            {
+              "id": "f441ddc4-5a45-4665-a86e-71dcbbc8be9f",
+              "name": "notebook_error",
+              "value": "={{ $('Notebook link').first().json.notebook_error || ($('Upload PDF to notebook').first().json.error ? 'PDF upload: ' + ($('Upload PDF to notebook').first().json.error.message ?? 'failed') : '') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "42cd9963-60e7-4fd4-acbc-f067beb88fca",
+      "name": "Return stored",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4800,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c489c501-c161-4816-871d-fc6c3984d392",
+              "leftValue": "={{ $('Build prompt').item.json.attempt }}",
+              "operator": {
+                "type": "number",
+                "operation": "lt"
+              },
+              "rightValue": 3
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "bbd804fb-dbdf-4f03-81a0-81ca1d93d389",
+      "name": "Attempts left?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4320,
+        448
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "17ced4c7-ce35-4438-837e-a11006cc340b",
+              "name": "attempt",
+              "value": "={{ $('Build prompt').item.json.attempt + 1 }}",
+              "type": "number"
+            },
+            {
+              "id": "78bd9c81-7f2a-41b7-8669-a47254e67952",
+              "name": "validation_errors",
+              "value": "={{ JSON.stringify($json.body.detail ?? $json.body, null, 1) }}",
+              "type": "string"
+            },
+            {
+              "id": "7db7e182-a6ec-401e-bfba-3ef48de4e38e",
+              "name": "previous_output",
+              "value": "={{ $('Read output').item.json.output_text }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "34c550c4-9913-4f0a-8fe5-09e529b31fe6",
+      "name": "Next attempt",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4560,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "362f71b9-bdc4-4601-97a0-ec8d0d864dc0",
+              "name": "error_message",
+              "value": "={{ ('HTTP ' + $json.statusCode + ': ' + JSON.stringify($json.body.detail ?? $json.body)).slice(0, 3500) }}",
+              "type": "string"
+            },
+            {
+              "id": "781cb581-8c5f-496b-92ce-735a024e54a9",
+              "name": "attempts",
+              "value": "={{ $('Build prompt').item.json.attempt }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0a68c775-5da7-442a-9e2e-84debc9ea890",
+      "name": "Validation failed",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4560,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "30f82bed-34b4-4fa6-9b25-4bd9da3246e9",
+              "name": "error_message",
+              "value": "={{ ('Gemini error: ' + ($json.error?.message ?? JSON.stringify($json.error ?? $json))).slice(0, 3500) }}",
+              "type": "string"
+            },
+            {
+              "id": "1382971f-3389-4ea7-9b18-0d948beacee9",
+              "name": "attempts",
+              "value": "={{ $('Build prompt').item.json.attempt }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9bab9bf8-2cf6-4cba-a212-5104c207690e",
+      "name": "Gemini error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3360,
+        688
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e86fc5f2-4619-4bd0-86e1-3c04dcbd5ef2",
+              "name": "error_message",
+              "value": "={{ ($json.error ? 'Report input error: ' + ($json.error.message ?? JSON.stringify($json.error)) : 'Report input error: ' + ($json.files ? 'no PDF in the report folder ' + $('Context').first().json.report_location : 'unreadable report location ' + $('Context').first().json.report_location)).slice(0, 3500) }}",
+              "type": "string"
+            },
+            {
+              "id": "0def0053-39ed-461f-8334-58ca6bc3f40e",
+              "name": "attempts",
+              "value": "=0",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "931a871c-77a7-4bd0-ab62-a907f460748f",
+      "name": "Input error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1920,
+        848
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL }}/reviews/items/{{ $('When called by WF-C').first().json.review_id }}/failure",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ error_message: $json.error_message, step: 'document_analysis', attempts: $json.attempts }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "de14538a-cd5a-4f14-a89b-c1b28e3eaf17",
+      "name": "POST failure",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4800,
+        768
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "iEyhtKjY6jUwamgR",
+          "name": "FastAPI secret"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c0d9d006-a196-4de2-baa3-18fb140665b1",
+              "name": "status",
+              "value": "failed",
+              "type": "string"
+            },
+            {
+              "id": "6088f1e4-98b2-4d72-90c6-af1c0c0ee602",
+              "name": "review_id",
+              "value": "={{ $('When called by WF-C').first().json.review_id }}",
+              "type": "string"
+            },
+            {
+              "id": "648adde7-747e-4aef-8c93-f978757d96fc",
+              "name": "failure_response",
+              "value": "={{ $json.body }}",
+              "type": "object"
+            },
+            {
+              "id": "bec6862a-a5f6-4009-92ea-63d0f6565531",
+              "name": "failure_recorded",
+              "value": "={{ $json.statusCode === 200 }}",
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "94f3ea32-8dac-45d3-a566-56787422c07e",
+      "name": "Return failed",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        5040,
+        768
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When called by WF-C": {
+      "main": [
+        [
+          {
+            "node": "get_review_context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get_review_context": {
+      "main": [
+        [
+          {
+            "node": "get_module_results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Input error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get_module_results": {
+      "main": [
+        [
+          {
+            "node": "Context",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Input error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Context": {
+      "main": [
+        [
+          {
+            "node": "Location type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Location type": {
+      "main": [
+        [
+          {
+            "node": "Return no report",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Newest PDF in folder",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "File metadata",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Input error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Newest PDF in folder": {
+      "main": [
+        [
+          {
+            "node": "PDF found?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Input error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PDF found?": {
+      "main": [
+        [
+          {
+            "node": "Report file",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Input error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "File metadata": {
+      "main": [
+        [
+          {
+            "node": "Report file",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Input error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report file": {
+      "main": [
+        [
+          {
+            "node": "Create notebook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create notebook": {
+      "main": [
+        [
+          {
+            "node": "Notebook link",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notebook link": {
+      "main": [
+        [
+          {
+            "node": "Download PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download PDF": {
+      "main": [
+        [
+          {
+            "node": "Upload PDF to notebook",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "First attempt",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Input error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "First attempt": {
+      "main": [
+        [
+          {
+            "node": "Build prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build prompt": {
+      "main": [
+        [
+          {
+            "node": "Analyze report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze report": {
+      "main": [
+        [
+          {
+            "node": "Read output",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gemini error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read output": {
+      "main": [
+        [
+          {
+            "node": "Build body",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build body": {
+      "main": [
+        [
+          {
+            "node": "POST document-analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST document-analysis": {
+      "main": [
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Result": {
+      "main": [
+        [
+          {
+            "node": "Notebook created?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Attempts left?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Validation failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notebook created?": {
+      "main": [
+        [
+          {
+            "node": "Add findings to notebook",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return stored",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add findings to notebook": {
+      "main": [
+        [
+          {
+            "node": "Return stored",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attempts left?": {
+      "main": [
+        [
+          {
+            "node": "Next attempt",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Validation failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Next attempt": {
+      "main": [
+        [
+          {
+            "node": "Build prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validation failed": {
+      "main": [
+        [
+          {
+            "node": "POST failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini error": {
+      "main": [
+        [
+          {
+            "node": "POST failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Input error": {
+      "main": [
+        [
+          {
+            "node": "POST failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST failure": {
+      "main": [
+        [
+          {
+            "node": "Return failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "EGivLPbkGBnCMRg8",
+    "timezone": "Asia/Jakarta",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "568ee4da-c755-4345-ad8f-35dc846e22d3",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "5cd5ba21dae178406837e5194e9319cfcb86a9d8ec789c61b5fa701b166a4ced"
+  },
+  "nodeGroups": [],
+  "id": "urE4nt0szc4EB01V",
+  "tags": []
+}

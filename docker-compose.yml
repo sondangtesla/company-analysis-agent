@@ -33,6 +33,8 @@ services:
       # Backend base URL, usable in n8n expressions as {{ $env.FASTAPI_BASE_URL }}.
       - FASTAPI_BASE_URL=${FASTAPI_BASE_URL:-http://api:8000}
       - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
+      # Google Cloud project ID sent as x-goog-user-project to the Gemini Notebook API (C2, D3.18).
+      - GOOGLE_CLOUD_PROJECT=${GOOGLE_CLOUD_PROJECT:-}
     volumes:
       - n8n_capstone_data:/home/node/.n8n
     extra_hosts:

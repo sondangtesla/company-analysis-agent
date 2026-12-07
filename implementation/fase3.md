@@ -1,6 +1,6 @@
 # Phase 3: n8n Review Workflow (Workflow 2, orchestration and agents)
 
-**Status:** In progress. Decisions D3.1–D3.17 approved 2026-12-05 (§6).
+**Status:** In progress. Decisions D3.1–D3.17 approved 2026-12-05, D3.18–D3.22 approved 2026-12-07 (§6).
 **Planned window:** 9–12 Dec 2026 (as in `STATUS.md`)
 **Sources:** `SPEC.md` §3, §5 · `keputusan_awal_architecture.md` §4 and Change Log (2026-11-27 n8n-first entry, 2026-12-02 entries)
 
@@ -44,7 +44,7 @@ The dashboard (Phase 4); evaluation runs (Phase 5).
 
 | ID | Question | Decision |
 |---|---|---|
-| D3.1 | Gemini model for L3 | A Flash-class model for cost and speed; switch to a Pro-class model if page citations fail the spot check on the case studies |
+| D3.1 | Gemini model for L3 | A Flash-class model for cost and speed; switch to a Pro-class model if page citations fail the spot check on the case studies. Used: `gemini-3.5-flash` (2026-12-07; `gemini-3.8-flash` answered 503 to every request with this API key; page citations passed the spot check on the GOTO 2025 annual report) |
 | D3.2 | OpenAI model for C1 and C3 | `gpt-4.1-mini`. **Deviation 2026-12-07:** `gpt-4.1-mini` is not available to the project API key; C1 and C3 use `gpt-6.1-sol` without a temperature setting (the model rejects it). `LLM_PRICE_*` in `.env` must hold its prices |
 | D3.3 | Item execution | Sequentially, one ticker at a time (Loop Over Items); a failed item does not stop the batch |
 | D3.4 | Decision form mechanism | Gmail "Send and Wait for Response" with a custom form defined as JSON from an expression (one dropdown per ticker); fall back to an n8n Form Trigger page linked from the email if the dynamic form proves unreliable |
@@ -61,6 +61,11 @@ The dashboard (Phase 4); evaluation runs (Phase 5).
 | D3.15 | Wait limit of the decision form | 7 days; afterwards WF-C ends without decisions and the batch stays `awaiting_decision` (decisions can then be sent from the dashboard, Phase 4) |
 | D3.16 | Google OAuth app in *Testing* | Publish the app as *In production* without verification now (personal use; click through the "unverified app" warning), so refresh tokens no longer expire after ~7 days |
 | D3.17 | Where API keys live | OpenAI, Gemini, Tavily and the Gemini Notebook OAuth are **n8n credentials**; `.env` keeps `OPENAI_API_KEY` for the FastAPI embeddings |
+| D3.18 | Order of the notebook and `POST document-analysis` | C2 creates the notebook and uploads the PDF once, before the Gemini attempts; `notebook_url` is sent with `POST document-analysis`; after a 200 the validated findings are added as one Markdown source. Every notebook step may fail without failing the review. No backend change |
+| D3.19 | Value of `notebook_url` | The API returns only `name` (`notebooks/<uuid>`) and documents no browser URL: the URL is built from the UUID following the pattern observed in notebook.google.com; if the pattern holds no UUID, `https://notebook.google.com` and the notebook title `<ticker> review <date>`. Confirmed 2026-12-07: `https://notebook.google.com/notebook/<uuid>` |
+| D3.20 | Context for the L3 prompt | MCP Client node (non-tool) calls `get_review_context` and `get_module_results`; the first call freezes the gold snapshot that C3 reuses |
+| D3.21 | Waiting for notebook sources to become `ACTIVE` | Not polled |
+| D3.22 | Newest PDF in a Drive folder (D3.5) | HTTP Request with the `Google Drive` credential to `files.list` (`orderBy=modifiedTime desc`, PDF only, `pageSize=1`), then Google Drive → Download |
 
 ## 7. Acceptance Criteria
 

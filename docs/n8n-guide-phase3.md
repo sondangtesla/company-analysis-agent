@@ -2,7 +2,7 @@
 
 Node-by-node guide for the review workflow of `implementation/step_fase3.md` (steps 3.3–3.6). Each sub-workflow is delivered as an importable draft in `n8n/workflows/`; the prompt texts are in `n8n/prompts/` (the drafts already contain them). Build order: **C1 → C2 → C3 → WF-C** (WF-C calls the other three), then the WF-C branch of WF-D.
 
-Sections are added part by part: §1 credentials and §2 C1 now; C2, C3 and WF-C follow in parts E–G.
+Sections are added part by part: §1 credentials, §2 C1, §3 C2 and §4 C3 now; WF-C follows in part G.
 
 ## 0. Preparation
 
@@ -16,9 +16,9 @@ Sections are added part by part: §1 credentials and §2 C1 now; C2, C3 and WF-C
 |---|---|---|---|
 | `OpenAI` | OpenAI API | API key (platform.openai.com) | C1 and C3 chat models |
 | `Tavily` | **Header Auth** | Name `Authorization` (the header name, exactly this word; the credential's title is set at the top left), Value `Bearer tvly-...` (app.tavily.com) | C1 `tavily_search` |
-| `Gemini` | Google Gemini (PaLM) API | API key (aistudio.google.com) | C2 (part E) |
-| `Gemini Notebook` | OAuth2 API | defined in part E | C2 notebook (part E) |
-| `Google Drive` | Google Drive OAuth2 API | your Google account | C2 (part E) |
+| `Gemini` | Google Gemini (PaLM) API | API key (aistudio.google.com) | C2 `Analyze report` |
+| `Gemini Notebook` | **OAuth2 API** (generic) | see §3.1 | C2 notebook nodes |
+| `Google Drive` | Google Drive OAuth2 API | Client ID and secret of the Google OAuth client, then *Sign in with Google* | C2 Drive nodes |
 | `FastAPI secret` | Header Auth | exists since Phase 2 | every write call to FastAPI, MCP |
 | `Gmail` | Gmail OAuth2 API | exists since Phase 2 | WF-C digest (part G) |
 
@@ -81,3 +81,129 @@ WF-C reads `status` from the returned item: `stored` → continue with C2/C3; `f
 8. Export the workflow (⋯ → Download) to `n8n/workflows/c1_web_research.json`.
 
 **Things to report back:** the number of searches, any 422 and its message, the execution time, and whether the agent output needed the code-fence stripping (visible when the output in the agent node starts with ```` ``` ````).
+
+---
+
+## 3. C2 Document analysis (step 3.4, D3.1, D3.5, D3.7, D3.14, D3.18–D3.22)
+
+File: `n8n/workflows/c2_document_analysis.json`. Name: `C2 Document analysis`. Called by WF-C once per item that has L3.
+
+### 3.1 Preparation (once)
+
+1. **Google account.** The Gemini Notebook API (Public Preview) works only for a **personal** Google account (`@gmail.com`); a Workspace account gets `403 WORKSPACE_ACCOUNT_NOT_SUPPORTED`. Sign in once at notebook.google.com with that account, otherwise the API answers `404 Account not found`. With a Workspace account C2 still runs, without a notebook (D3.18).
+2. **Google Cloud Console**, same project as the OAuth app:
+   - *APIs & Services → Library*: enable **Google Drive API** and **Gemini Notebook API** (`notebook.googleapis.com`).
+   - *Google Auth Platform → Data Access → Add or remove scopes*: add `https://www.googleapis.com/auth/drive.readonly` (or `.../auth/drive`) and `https://www.googleapis.com/auth/notebook`; Save.
+3. **`.env`**: `GOOGLE_CLOUD_PROJECT=<project ID>` (the ID shown in the console project picker, not a secret), then `docker compose up -d`. The notebook calls send it as `x-goog-user-project`.
+4. **Credentials** (§1), all with the Client ID and Client secret of the existing Google OAuth client; the redirect URL shown by n8n is the same as for the Gmail credential:
+   - `Google Drive`: type *Google Drive OAuth2 API* → *Sign in with Google*.
+   - `Gemini`: type *Google Gemini (PaLM) API*, API key from aistudio.google.com.
+   - `Gemini Notebook`: type **OAuth2 API**: Grant Type *Authorization Code*; Authorization URL `https://accounts.google.com/o/oauth2/v2/auth`; Access Token URL `https://oauth2.googleapis.com/token`; Scope `https://www.googleapis.com/auth/notebook`; Auth URI Query Parameters `access_type=offline&prompt=consent`; Authentication *Body*. Save → *Connect my account* (*Advanced → Go to … (unsafe)*).
+
+### 3.2 Import
+
+1. **Import from File** → `c2_document_analysis.json`.
+2. Credentials (check each node; n8n fills Header Auth slots with the first match):
+
+   | Node | Credential |
+   |---|---|
+   | `get_review_context`, `get_module_results`, `POST document-analysis`, `POST failure` | `FastAPI secret` |
+   | `Newest PDF in folder`, `File metadata`, `Download PDF` | `Google Drive` |
+   | `Analyze report` | `Gemini`; then pick the **Model** from the list (Flash class, D3.1) |
+   | `Create notebook`, `Upload PDF to notebook`, `Add findings to notebook` | `Gemini Notebook` |
+
+3. **Settings → Error Workflow** = `WF-D Errors`. Save.
+
+### 3.3 Nodes
+
+| # | Node | Settings |
+|---|---|---|
+| 1 | **Execute Workflow Trigger** `When called by WF-C` | same fields as C1 |
+| 2–3 | **MCP Client** `get_review_context`, `get_module_results` | `{{ $env.FASTAPI_BASE_URL }}/mcp`, HTTP Streamable, Header Auth; tool by ID; JSON input `{review_id}` (D3.20). The first call freezes the gold snapshot that C3 reuses. Error output → `Input error` |
+| 4 | **Edit Fields** `Context` | `report_location`, `folder_id` / `file_id` parsed from the Drive link (`/folders/<id>`, `/d/<id>`, `?id=<id>` or a bare ID), `gold_context`, `news_context` (L2 themes, tone, insights or `L2 was not selected.`), `notebook_title` = `<ticker> review <date>` (D3.7) |
+| 5 | **Switch** `Location type` | empty → `no report`; folder → `folder`; file → `file`; other text → `unreadable link` |
+| 6 | **Edit Fields** `Return no report` | `status` = `no_report`; C3 records the diligence gap |
+| 7 | **HTTP Request** `Newest PDF in folder` | GET Drive `files` with `q` = folder, PDF, not trashed; `orderBy=modifiedTime desc`, `pageSize=1` (D3.5, D3.22) → **IF** `PDF found?` |
+| 8 | **HTTP Request** `File metadata` | GET Drive `files/<id>` (`id,name,mimeType`) |
+| 9 | **Edit Fields** `Report file` | `file_id`, `file_name` |
+| 10 | **HTTP Request** `Create notebook` | POST `notebook.googleapis.com/v1/notebooks` `{display_name}`; *On Error: Continue* (D3.18) |
+| 11 | **Edit Fields** `Notebook link` | `notebook_name` (`notebooks/<uuid>`), `notebook_error`, `notebook_url` (D3.19, see §3.4 step 5) |
+| 12 | **Google Drive** `Download PDF` | File → Download, ID from `Report file`; binary field `data` |
+| 13 | **HTTP Request** `Upload PDF to notebook` | POST `.../upload/v1/<notebook>/sources:upload?uploadType=media&source.displayName=<file>`; body *n8n Binary File* `data`, `Content-Type: application/pdf`; *On Error: Continue*. Runs before the analysis branch; the source is not polled (D3.21) |
+| 14 | **Edit Fields** `First attempt` | `attempt` = 1 |
+| 15 | **Edit Fields** `Build prompt` | `prompt` = instructions + input part of `n8n/prompts/document_analysis.md` (+ retry part when `attempt > 1`); binary field `data` = `{{ $('Download PDF').first().binary.data }}` so retries still carry the PDF |
+| 16 | **Google Gemini** `Analyze report` | Document → Analyze, input *Binary* `data`, text `{{ $json.prompt }}`, **Simplify off** (keeps `usageMetadata`), Max Output Tokens 16384; Retry On Fail 5×, 30 s apart (Gemini answers 503 when overloaded); error output → `Gemini error` |
+| 17 | **Edit Fields** `Read output` | `output_text` = text parts (thought parts skipped), code fence removed |
+| 18 | **Edit Fields** `Build body` | the model JSON with `report_file_name`, `notebook_url` and `llm_usage` (Gemini tokens) put in front |
+| 19 | **HTTP Request** `POST document-analysis` | raw body `{{ $json.body }}`; full response, never error |
+| 20 | **Switch** `Result` | 200 → `Notebook created?`; 422 → `Attempts left?` (< 3) → `Next attempt` → `Build prompt`; other → `Validation failed` |
+| 21 | **IF** `Notebook created?` → **HTTP Request** `Add findings to notebook` | POST `v1/<notebook>/sources` with one `text/markdown` source of the validated findings (D3.7); *On Error: Continue* |
+| 22 | **Edit Fields** `Return stored` | `status` = stored, `attempts`, `insights_stored`, `report_file_name`, `notebook_url`, `notebook_error` |
+| 23 | `Input error`, `Gemini error`, `Validation failed` → **HTTP Request** `POST failure` (step `document_analysis`) → `Return failed` | as in C1 (D3.14) |
+
+WF-C reads `status`: `stored` or `no_report` → C3; `failed` → skip C3.
+
+### 3.4 Verify (step 3.4)
+
+1. Put an annual-report PDF of a test ticker in Drive (a folder with two PDFs tests D3.5). Put the folder or file link in the `report_location` column of the intake sheet and let WF-A sync it (or `POST /watchlist`, an upsert).
+2. Create a batch with L3 (add L2 to also feed the news context; run C1 for it first), and copy the pin data as in §2.3, with the ticker you use:
+
+   ```powershell
+   $batch = Invoke-RestMethod -Method Post http://localhost:8000/reviews -ContentType "application/json" -Body '{"items": [{"ticker": "GOTO", "modules": ["L3"]}]}'
+   $item = (Invoke-RestMethod "http://localhost:8000/reviews/$($batch.batch_id)").items[0]
+   $pin = @(@{review_id = $item.review_id; ticker = $item.ticker; company_name = $item.company_name; review_type = $item.review_type; evaluation_purpose = $item.evaluation_purpose; deal_value = $item.deal_value; trigger_reason = $item.trigger_reason})
+   ConvertTo-Json -InputObject $pin -Depth 3 | Set-Clipboard
+   ```
+
+3. Pin it on `When called by WF-C` and **Execute workflow** (a large PDF takes a few minutes). Expected: `Return stored`, `notebook_error` empty.
+4. Check: `Invoke-RestMethod "http://localhost:8000/reviews/items/$($item.review_id)" | ConvertTo-Json -Depth 8`: `document_analysis` with three `figure_checks` (each with the yfinance comparison), `auditor_opinion`, `going_concern`, page numbers; `report_file_name`; `notebook_url`. Open two or three cited pages in the PDF to confirm the page numbers (the PDF viewer's page count).
+5. **Notebook link (D3.19):** open notebook.google.com, open the new notebook `<ticker> review <date>` and compare the address bar with `notebook_url`. If it differs, change the expression in `Notebook link` to the pattern you see (tell me the pattern, without the ID). Check that the notebook has the PDF and the `L3 findings` source.
+6. Without a report location: a batch for a ticker with an empty `report_location` → `Return no report`, nothing posted.
+7. Export to `n8n/workflows/c2_document_analysis.json` (remove the pin data first).
+
+**Things to report back:** execution time, `attempts`, any 422 message, whether the three figures matched, two checked page numbers, the notebook address pattern and any `notebook_error`.
+
+---
+
+## 4. C3 Synthesis (step 3.5, D3.2, D3.9, D3.13, D3.14)
+
+File: `n8n/workflows/c3_synthesis.json`. Name: `C3 Synthesis`. Called by WF-C once per item, after C1/C2 (skipped when C1 or C2 returned `failed`).
+
+### 4.1 Import
+
+1. **Import from File** → `c3_synthesis.json`.
+2. Credentials: `OpenAI` (OpenAI Chat Model, model `gpt-6.1-sol`, no Sampling Temperature); `FastAPI secret` (Python MCP tools, POST assessment, POST failure). Check `Python MCP tools`: it is a Header Auth slot.
+3. **Settings → Error Workflow** = `WF-D Errors`. Save.
+
+### 4.2 Nodes
+
+Same shape as C1 (§2.2); the differences:
+
+| # | Node | Settings |
+|---|---|---|
+| 3 | **Edit Fields** `Build prompt` | user message of `n8n/prompts/synthesis.md` (`review_id`, `ticker`), plus the retry block (which allows calling the tools again) |
+| 4 | **AI Agent** `Synthesis agent` (v3.1) | System message of `synthesis.md`; Max Iterations 15 (four tools, `search_past_insights` once or twice); Retry On Fail 2×; error output |
+| 4a | **OpenAI Chat Model** | `gpt-6.1-sol`, timeout 180 s, max retries 2 |
+| 4b | **MCP Client Tool** `Python MCP tools` (v1.4) | `{{ $env.FASTAPI_BASE_URL }}/mcp`, HTTP Streamable, Header Auth `FastAPI secret`, Tools to include *All*: `get_review_context`, `get_module_results`, `search_past_insights`, `get_relationship_assessment` |
+| 5 | **HTTP Request** `POST assessment` | raw body `{{ $json.output }}` to `/reviews/items/<review_id>/assessment`; FastAPI checks ticker, review type, modules and trigger reason against the item and requires `price_news_correlation` when L2 is selected (D3.9) |
+| 7 | **Edit Fields** `Return stored` | `status` = stored, `attempts`, `batch_status` (the batch moves on once all items are finished), `report_url` |
+| 11 | `POST failure` | step `synthesis` |
+
+### 4.3 Verify (step 3.5)
+
+1. Use the GOTO L3 item of the C2 test (§3.4): it holds the document analysis and is still open. Copy its pin data again if the PowerShell window was closed:
+
+   ```powershell
+   $b = (Invoke-RestMethod http://localhost:8000/reviews) | ForEach-Object { $_ } | Where-Object { $_.tickers -contains "GOTO.JK" -and $_.status -in "queued","collecting_evidence","running" } | Select-Object -First 1
+   $item = (Invoke-RestMethod "http://localhost:8000/reviews/$($b.batch_id)").items[0]
+   $pin = @(@{review_id = $item.review_id; ticker = $item.ticker; company_name = $item.company_name; review_type = $item.review_type; evaluation_purpose = $item.evaluation_purpose; deal_value = $item.deal_value; trigger_reason = $item.trigger_reason})
+   ConvertTo-Json -InputObject $pin -Depth 3 | Set-Clipboard
+   "review_id = $($item.review_id) | modules = $($item.modules -join ',') | item status = $($item.status)"
+   ```
+
+2. Pin it on `When called by WF-C` in C3 and **Execute workflow**. Expected: the agent calls `get_review_context` and `get_module_results` (visible in the agent's *Logs*), `POST assessment` 200, `Return stored`.
+3. Check the report: `Invoke-RestMethod "http://localhost:8000/reviews/items/$($item.review_id)" | ConvertTo-Json -Depth 8`: `report` with `risk_level`, `recommendation` (candidate: PROCEED / PROCEED_WITH_CONDITIONS / DO_NOT_PROCEED), `headline`, `risk_summary_reason` citing report pages, `quant_analysis` null (L1 not selected), `gold`, `diligence_gaps`; item `completed`. Open `report_url` in the browser.
+4. Optional, for D3.9: a batch with L2 (run C1 for it first), then C3: `price_news_correlation` names articles and abnormal returns.
+5. Export to `n8n/workflows/c3_synthesis.json` (pin data removed).
+
+**Things to report back:** the tools the agent called (and how often), any 422 message, execution time, `risk_level` and `recommendation` with one line on whether they fit the evidence, and whether the text cites report pages.
