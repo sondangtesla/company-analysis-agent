@@ -2,29 +2,96 @@
   "name": "WF-D Errors",
   "nodes": [
     {
-      "parameters": {
-        "content": "## WF-D Errors\n1. Send alert: select the Gmail credential.\n2. Save. Other workflows point to this one in Settings > Error Workflow.\n3. The WF-C branch (mark the batch failed) is added in Phase 3.",
-        "height": 172,
-        "width": 380
-      },
-      "id": "47866f6c-a113-455f-89f0-b58823a60b1e",
-      "name": "Setup notes",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        0,
-        0
-      ]
-    },
-    {
       "parameters": {},
       "id": "52ca1675-4f06-4449-bd60-d6bdf4e49020",
       "name": "Error Trigger",
       "type": "n8n-nodes-base.errorTrigger",
       "typeVersion": 1,
       "position": [
-        416,
-        256
+        304,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "6e543301-3c3c-4762-ae03-98ca8263c3bb",
+              "leftValue": "={{ $json.workflow.name }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "rightValue": "WF-C Review"
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "f8f337a2-bfcb-4584-b03c-865c8eb0682c",
+      "name": "From WF-C?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        640,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL }}/reviews/executions/{{ $('Error Trigger').first().json.execution.id }}/failed",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ error_message: ('n8n execution failed at ' + $('Error Trigger').first().json.execution.lastNodeExecuted + ': ' + ($('Error Trigger').first().json.execution.error?.message ?? 'unknown error')).slice(0, 3900) }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "12827bba-6c33-40f7-812b-b50f5d482a75",
+      "name": "Fail WF-C batch",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        480
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "iEyhtKjY6jUwamgR",
+          "name": "FastAPI secret"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## WF-D Errors\n1. Send alert: select the Gmail credential.\n2. Save. Other workflows point to this one in Settings > Error Workflow.\n3. The WF-C branch (mark the batch failed) is added in Phase 3.\n\nWF-C branch (D3.11): when `WF-C Review` fails, `Fail WF-C batch` calls POST /reviews/executions/{id}/failed (Header Auth `FastAPI secret`, never error); the alert is sent as well.",
+        "height": 172,
+        "width": 380
+      },
+      "id": "4eab26ef-0744-4815-8581-2a557f4b6ee4",
+      "name": "Setup notes1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        400,
+        48
       ]
     },
     {
@@ -36,15 +103,15 @@
           "appendAttribution": false
         }
       },
-      "id": "41196805-b23f-42b3-9efa-6646e0759df8",
+      "id": "3664406e-15a2-4a9c-af9d-367c817c825a",
       "name": "Send alert",
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,
       "position": [
-        656,
-        256
+        752,
+        288
       ],
-      "webhookId": "35d28ff3-ee73-48f3-9d0b-f935669bb610",
+      "webhookId": "3c231758-24b3-4ed5-9234-1eefd1e82e39",
       "credentials": {
         "gmailOAuth2": {
           "id": "3RI6nLX1j0sXTvl8",
@@ -59,7 +126,23 @@
       "main": [
         [
           {
+            "node": "From WF-C?",
+            "type": "main",
+            "index": 0
+          },
+          {
             "node": "Send alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "From WF-C?": {
+      "main": [
+        [
+          {
+            "node": "Fail WF-C batch",
             "type": "main",
             "index": 0
           }
@@ -72,7 +155,7 @@
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "6474cd48-5680-4ee3-be72-601f2d696005",
+  "versionId": "3aeb2a10-9061-4996-bf4b-92e5853e1847",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "5cd5ba21dae178406837e5194e9319cfcb86a9d8ec789c61b5fa701b166a4ced"

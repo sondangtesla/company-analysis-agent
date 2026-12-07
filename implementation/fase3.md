@@ -1,6 +1,6 @@
 # Phase 3: n8n Review Workflow (Workflow 2, orchestration and agents)
 
-**Status:** In progress. Decisions D3.1–D3.17 approved 2026-12-05, D3.18–D3.22 approved 2026-12-07 (§6).
+**Status:** In progress. Decisions D3.1–D3.17 approved 2026-12-05, D3.18–D3.31 approved 2026-12-07 (§6).
 **Planned window:** 9–12 Dec 2026 (as in `STATUS.md`)
 **Sources:** `SPEC.md` §3, §5 · `keputusan_awal_architecture.md` §4 and Change Log (2026-11-27 n8n-first entry, 2026-12-02 entries)
 
@@ -66,6 +66,15 @@ The dashboard (Phase 4); evaluation runs (Phase 5).
 | D3.20 | Context for the L3 prompt | MCP Client node (non-tool) calls `get_review_context` and `get_module_results`; the first call freezes the gold snapshot that C3 reuses |
 | D3.21 | Waiting for notebook sources to become `ACTIVE` | Not polled |
 | D3.22 | Newest PDF in a Drive folder (D3.5) | HTTP Request with the `Google Drive` credential to `files.list` (`orderBy=modifiedTime desc`, PDF only, `pageSize=1`), then Google Drive → Download |
+| D3.23 | Digest email | One Gmail send-and-wait email (the node escapes HTML in the message): the email holds a text summary per ticker (risk, recommendation, headline, report link), the failed items and the automation note, built from the `digest` JSON; the form page shows the full HTML digest (`html` element), one dropdown per ticker pre-filled with the AI recommendation, an "approve all as recommended" checkbox and optional notes. `decided_by` falls back to `DIGEST_RECIPIENT` (the form gives no responder address) |
+| D3.24 | Webhook answer to FastAPI | Respond to Webhook returns `{executionId}` at once, so `n8n_execution_id` is stored from the start (D3.11) |
+| D3.25 | C1 failed: run C2? | No; the item is already failed, WF-C moves to the next item |
+| D3.26 | Items WF-C processes | Only items not yet `completed` or `failed` (safe on a re-dispatch) |
+| D3.27 | Every item failed (batch `failed`) | No digest email; the batch shows as failed on the dashboard |
+| D3.28 | Digest layout on the form page | One stacked card per ticker (heading: ticker, risk, recommendation; then company, type, score, headline, key changes, conditions, report link). Plain tags only, because the n8n form sanitizer drops `style` and `class` |
+| D3.29 | Form styling | Gmail send-and-wait option Custom Form CSS: 720 px card (94vw on small screens), left-aligned text, bordered ticker cards |
+| D3.30 | Form description | One sentence instead of the email text, so the summary is not shown twice |
+| D3.31 | Email body | Short: subject, one line per ticker (ticker, risk, recommendation), FYI and failed tickers, pointer to the form. send-and-wait centres the text and escapes HTML |
 
 ## 7. Acceptance Criteria
 

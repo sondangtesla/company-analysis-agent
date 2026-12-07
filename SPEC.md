@@ -54,7 +54,7 @@ WORKFLOW 2: RISK REVIEW (analyst-triggered)
          L3: Drive PDF ──► Gemini Notebook (create, PDF) ──► Gemini ──► POST /reviews/items/{review_id}/document-analysis ──► notebook findings source
          synthesis: AI Agent (OpenAI) ◄──MCP──► Python tools
                     ──► POST /reviews/items/{review_id}/assessment (Pydantic; 422 → retry, max 3)
-       batch done ──► digest (HTML from FastAPI) ──► Gmail send-and-wait form
+       batch done ──► digest (text summary in the email, HTML digest on the form page) ──► Gmail send-and-wait form
        ──► POST /reviews/{batch_id}/decisions ──► decisions shown on the dashboard
 ```
 
@@ -173,7 +173,7 @@ Gold numbers are always passed as context, even when L1 is not selected.
 
 ### 5.7 Digest email and decisions
 - One email per batch to `DIGEST_RECIPIENT`: **Needs decision** (sorted HIGH → LOW), then **No material change (FYI)**; one row per ticker (risk badge, total score + band, recommendation, headline, key changes); a link per ticker to its dashboard report page; a footer noting that the analysis is automated and supports, not replaces, the decision. Text in Bahasa Indonesia.
-- n8n decision form: one dropdown per ticker pre-filled with the AI recommendation, plus "approve all as recommended".
+- n8n decision form (Gmail send-and-wait; the email carries a text summary because the node escapes HTML, and the form page shows the HTML digest): one dropdown per ticker pre-filled with the AI recommendation, "approve all as recommended", and optional notes.
 - n8n calls `POST /reviews/{batch_id}/email-sent` right before sending the digest (`email_sent_at`). The decision form waits up to 7 days; afterwards the batch stays `awaiting_decision` and decisions can be sent from the dashboard.
 - `POST /reviews/{batch_id}/decisions` stores the decisions. Decisions may be partial; the batch becomes `decided` when every item has one. Watchlist status: `PROCEED*` → `active_partner`; `DO_NOT_PROCEED` and `CONTINUE*` → unchanged; `TERMINATE` → `terminated`. `last_reviewed_at` is set at decision time and `next_quarterly_review_at` = decision + 90 days for active partners. The linked events are `closed`. `decided_by` = the form responder's email, else `DIGEST_RECIPIENT`. Report links use `DASHBOARD_BASE_URL/reports/{review_id}`. No notification emails; decisions appear on the dashboard.
 

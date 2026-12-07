@@ -2,7 +2,7 @@
 
 Node-by-node guide for the review workflow of `implementation/step_fase3.md` (steps 3.3–3.6). Each sub-workflow is delivered as an importable draft in `n8n/workflows/`; the prompt texts are in `n8n/prompts/` (the drafts already contain them). Build order: **C1 → C2 → C3 → WF-C** (WF-C calls the other three), then the WF-C branch of WF-D.
 
-Sections are added part by part: §1 credentials, §2 C1, §3 C2 and §4 C3 now; WF-C follows in part G.
+Sections: §1 credentials, §2 C1, §3 C2, §4 C3, §5 WF-C, §6 the WF-C branch of WF-D, §7 the end-to-end test.
 
 ## 0. Preparation
 
@@ -207,3 +207,73 @@ Same shape as C1 (§2.2); the differences:
 5. Export to `n8n/workflows/c3_synthesis.json` (pin data removed).
 
 **Things to report back:** the tools the agent called (and how often), any 422 message, execution time, `risk_level` and `recommendation` with one line on whether they fit the evidence, and whether the text cites report pages.
+
+---
+
+## 5. WF-C Review (step 3.6, D3.3, D3.4, D3.8, D3.10, D3.15, D3.23–D3.27)
+
+File: `n8n/workflows/wf_c_review.json`. Name: **`WF-C Review`** (WF-D matches this exact name). Started by FastAPI (`POST /reviews` → `N8N_REVIEW_WEBHOOK_URL` = `http://n8n:5678/webhook/review`).
+
+### 5.1 Import
+
+1. **Import from File** → `wf_c_review.json`.
+2. Credentials: `Review webhook` and every HTTP node → `FastAPI secret`; `Send digest and wait` → `Gmail` (the credential reconnected after publishing the OAuth app). **Check `Review webhook` in particular:** on import n8n filled it with `Tavily` (the first Header Auth credential), so FastAPI's call got `403 Forbidden` and `dispatched: false`. After changing a credential, Save **and Publish** again; the production webhook uses the published version.
+3. `Run C1`, `Run C2`, `Run C3`: **Workflow** → pick `C1 Web research` / `C2 Document analysis` / `C3 Synthesis` from the list; under *Workflow Inputs* click **Refresh** if the fields do not show; each field keeps its expression `{{ $('Current item').first().json.<field> }}`.
+4. **Settings → Error Workflow** = `WF-D Errors`. Save, then **Publish** (the production webhook only listens when the workflow is published).
+
+### 5.2 Nodes
+
+| # | Node | Settings |
+|---|---|---|
+| 1 | **Webhook** `Review webhook` | POST, path `review`, Header Auth `FastAPI secret`, Respond *Using 'Respond to Webhook' Node* |
+| 2 | **Respond to Webhook** `Answer FastAPI` | JSON `{ executionId: $execution.id }` (D3.24); FastAPI stores it as `n8n_execution_id` |
+| 3 | **HTTP Request** `Status collecting` | POST `/reviews/<batch_id>/status` `{status: collecting_evidence, n8n_execution_id}`; starts the 60-minute timeout (D3.8) |
+| 4 | **HTTP Request** `Get batch` → **Split Out** `Split items` (`items`) → **Filter** `Open items` | only items not `completed` / `failed` (D3.26) |
+| 5 | **Loop Over Items** | batch size 1: one item at a time (D3.3); output *done* → `Final batch`, output *loop* → `Current item` |
+| 6 | **Edit Fields** `Current item` | passes the item through; the sub-workflow inputs read it |
+| 7 | **IF** `Needs L2?` → **Execute Workflow** `Run C1` → **IF** `C1 failed?` | failed → back to the loop (no C2, no C3: D3.14, D3.25) |
+| 8 | **IF** `Needs L3?` → `Run C2` → **IF** `C2 failed?` | `no_report` and `stored` continue; failed → back to the loop |
+| 9 | **HTTP Request** `Status running` → `Run C3` → back to the loop | the status call is repeated per item; FastAPI ignores repeats |
+| 10 | **HTTP Request** `Final batch` (*Execute Once*) → **IF** `Awaiting decision?` | `awaiting_decision` when at least one item completed; otherwise the workflow ends (D3.27) |
+| 11 | **Edit Fields** `Digest email` | `subject`, `message` (text summary: needs decision, FYI, failed, automation note), `form` (JSON fields: the HTML digest as an `html` element, the checkbox *Setujui semua sesuai rekomendasi AI*, one required dropdown `<TICKER> keputusan` per item pre-filled with the AI recommendation and limited to the options of its review type, `Catatan`) (D3.23) |
+| 12 | **HTTP Request** `POST email-sent` | right before sending (D3.10) |
+| 13 | **Gmail** `Send digest and wait` | Send and Wait for Response, *Custom Form*, *Define Form* **Using JSON** = `{{ $('Digest email').first().json.form }}`; Limit Wait Time 7 days (D3.15); attribution off |
+| 14 | **IF** `Form answered?` → **HTTP Request** `POST decisions` | `decisions` for every item: the dropdown value, or the AI recommendation when the checkbox is ticked; `decision_notes` = `Catatan`; `decided_by` left empty → `DIGEST_RECIPIENT`. No answer within 7 days → the workflow ends and the batch stays `awaiting_decision` (decisions from the dashboard) |
+
+A failing node (a sub-workflow error, a FastAPI 4xx/5xx on a status call) fails the execution; WF-D then marks the batch failed (§6).
+
+---
+
+## 6. WF-D: WF-C branch (D3.11)
+
+File: `n8n/workflows/wf_d_errors.json` (updated: two nodes added; the existing nodes keep their IDs and credentials).
+
+1. Open the existing **WF-D Errors** → **⋯ → Import from File** → `wf_d_errors.json` (this replaces the canvas), or add the two nodes by hand:
+   - **IF** `From WF-C?`: `{{ $json.workflow.name }}` equals `WF-C Review`, connected from `Error Trigger` next to `Send alert`.
+   - **HTTP Request** `Fail WF-C batch` (true branch): POST `{{ $env.FASTAPI_BASE_URL }}/reviews/executions/{{ $('Error Trigger').first().json.execution.id }}/failed`, JSON `{error_message}`, Header Auth `FastAPI secret`, *Never Error* on.
+2. Check `Send alert` still has the `Gmail` credential and `Fail WF-C batch` has `FastAPI secret`. Save and **Publish**.
+
+---
+
+## 7. End-to-end test (step 3.7)
+
+1. **Close the open GOTO batch** of the C3 test (it waits for a decision), with the secret header from the cheatsheet (`$h`):
+
+   ```powershell
+   Invoke-RestMethod -Method Post http://localhost:8000/reviews/7239f2cc-1d80-48cf-ac42-c2601a9b6c42/decisions -Headers $h -ContentType "application/json" -Body '{"decisions": [{"ticker": "GOTO", "final_decision": "DO_NOT_PROCEED", "decision_notes": "Closed after the C3 test"}]}'
+   ```
+
+2. **Start a real batch** through FastAPI (this calls the WF-C webhook): GOTO with L2 and L3, plus a second ticker with L2 only, for example:
+
+   ```powershell
+   Invoke-RestMethod -Method Post http://localhost:8000/reviews -ContentType "application/json" -Body '{"items": [{"ticker": "GOTO", "modules": ["L2", "L3"]}, {"ticker": "TLKM", "modules": ["L2"]}]}' | ConvertTo-Json -Depth 5
+   ```
+
+   Expected answer: `"dispatched": true`, no warning.
+3. Watch **Executions** of WF-C: items one after the other, C1 → C2 → C3 for GOTO, C1 → C3 for TLKM. `GET /reviews/<batch_id>` moves `collecting_evidence` → `running` → `awaiting_decision`, with `n8n_execution_id` and `email_sent_at` filled.
+4. **Email:** one email with the text summary and the button *Buka form keputusan*. On the form page: the HTML digest, the checkbox, one dropdown per ticker with the AI recommendation pre-selected. Change one dropdown, add a note, submit.
+5. Check `GET /reviews/<batch_id>`: `decided`, `final_decision` per item as submitted, `decided_by` = `DIGEST_RECIPIENT`; the watchlist status follows SPEC §5.7.
+6. **Failure branch (optional):** temporarily set a wrong URL in `Get batch`, start a batch: WF-C fails, WF-D sends the alert and the batch turns `failed` with the execution error. Restore the URL.
+7. Export WF-C and WF-D to their files.
+
+**Things to report back:** total execution time, the status sequence of the batch, how the email and the form page look (a screenshot), the stored decisions, and any error.
