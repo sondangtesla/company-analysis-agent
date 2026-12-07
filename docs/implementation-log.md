@@ -139,3 +139,65 @@ Mismatch worth noting: WIKA's risk aspect scores 100 and its price aspect 68.9, 
 - `OPENAI_API_KEY` is empty; needed for embeddings before the first L2/L3 review.
 - Who writes `price_news_correlation`; `email_sent_at` on the batch.
 - Google OAuth app in *Testing*: refresh tokens expire after about 7 days. Publish it as *In production* or sign in again before the demo.
+
+## Phase 3: Review Workflows (WF-C, C1–C3) and Agent Prompts, 2026-12-05 to 2026-12-07
+
+### Done
+
+- **Decisions:** D3.1–D3.17 approved 2026-12-05, D3.18–D3.35 approved 2026-12-07 (`implementation/fase3.md` §6). `SPEC.md` updated after approval: §2 (L3 flow with the Gemini notebook; digest as a send-and-wait form), §5.4 (notebook), §5.7 (decision form).
+- **Backend:** review timeout and failure endpoints (`POST /reviews/items/{review_id}/failure`, `POST /reviews/executions/{execution_id}/failed`), migration 006 (test branch, then Neon main). Digest HTML changed to one stacked card per ticker (D3.28); snapshot fixture regenerated.
+- **Prompts:** `n8n/prompts/` (web research, document analysis, synthesis) with validated examples.
+- **n8n (drafted by the assistant, configured, tested and exported by the author):**
+  - `c1_web_research.json`: Tavily search, AI agent (`gpt-6.1-sol`), POST web research with up to 3 attempts on 422.
+  - `c2_document_analysis.json`: Drive lookup (newest PDF), Gemini notebook (create, upload PDF, add findings source after storage), Gemini analysis with retries, POST document analysis.
+  - `c3_synthesis.json`: AI agent with the Python MCP tools (MCP Client Tool, all tools), POST assessment with up to 3 attempts on 422.
+  - `wf_c_review.json`: webhook, per-item loop over open items, C1/C2/C3 sub-workflows, digest email with a Gmail send-and-wait form (dropdown per ticker, approve-all, notes), POST decisions.
+  - `wf_d_errors.json`: WF-C branch that fails the batch by execution ID.
+- **Google:** OAuth app published *In production* (home page and privacy policy on GitHub Pages); `GOOGLE_CLOUD_PROJECT` added to n8n for the notebook API.
+- **Guide:** `docs/n8n-guide-phase3.md` (credentials, C1–C3, WF-C, WF-D branch, end-to-end test).
+- **Tests:** 178 unit tests pass in Docker (4 skipped, integration tests deselected).
+
+### Author checks (2026-12-06/07)
+
+| Check | Result |
+|---|---|
+| C1 on GOTO | `stored` on the first attempt (insights and articles stored) |
+| C2 on the GOTO 2025 annual report | `stored`; figure checks matched; auditor's opinion and going-concern answers with pages, pages 339 and 350 checked by hand; notebook link opens |
+| C3 on GOTO | `stored` on the first attempt (28 s, 3 tool calls); HIGH / DO_NOT_PROCEED with report-page citations |
+| WF-C end-to-end (batch `46bd384d`: GOTO L2+L3, TLKM L2) | Both items `completed`, digest email received, form opened, decisions saved (GOTO DO_NOT_PROCEED, TLKM CONTINUE_WITH_CONDITIONS, notes kept), batch `decided`; about 7 minutes |
+| Form and email display after D3.28–D3.31 | Accepted by the author ("okay for basic") |
+
+### Acceptance criteria (`implementation/fase3.md` §7)
+
+| # | Status |
+|---|---|
+| 1 Import from `n8n/workflows/` | Met: all five workflows imported and run |
+| 2 Batch with the three case studies (AKRA, GOTO, WIKA) | **Partly met:** the end-to-end batch used GOTO (L2+L3) and TLKM (L2); AKRA and WIKA were not run through WF-C |
+| 3 Forced validation error retried | **Not observed:** every C1/C3 run passed on the first attempt; the retry path is built (422 back to the agent, max 3) but untested |
+| 4 L3 report content | Met on GOTO (figure check, auditor, going concern with pages, notebook link) |
+| 5 `llm_usage` and LangSmith | Limitation documented (D3.32, D3.33): Gemini usage recorded; OpenAI agent tokens not recorded; LangSmith off |
+
+### Review notes on the exported workflows
+
+1. **Native nodes only;** no Code node. No pin data and no secrets in the exports (checked for API-key patterns and the shared secret).
+2. **Header Auth slots are auto-filled on import** with the first Header Auth credential. It put the Tavily credential on the `Review webhook`, which made every dispatch fail with 403. All slots were checked again in the final exports.
+3. **Execute Workflow input mappings are emptied** when the sub-workflow is picked from the list. C1 and C2 still worked, but C3 received `review_id: null`, could not report its failure (404), and the batch stayed `running` with no email. Mappings filled again; the guide now says to check them.
+4. **Gmail send-and-wait form:** the form sanitizer drops `style` and `class` and allows only basic tags, so the digest is plain HTML with layout from the form's Custom Form CSS (D3.28–D3.29). The form description defaults to the email message (D3.30).
+5. **Retry from a failed node reuses the stored data:** after `DIGEST_RECIPIENT` was fixed in `.env`, the retry still used the old value, so a new batch was needed.
+6. **Production webhook runs the published version:** every change needs Save and Publish.
+
+### Deviations and interpretations
+
+1. Chat model for C1 and C3 is `gpt-6.1-sol` without temperature (D3.2 deviation): the API key only offers the gpt-6 family, which rejects `temperature`.
+2. Gemini model: node set to `gemini-3.5-flash`; Google reports `gemini-3.6-flash` for every run (D3.1). `gemini-3.8-flash` answered 503 to every request.
+3. Tavily credential is Header Auth with name `Authorization` and value `Bearer <key>`.
+4. OpenAI token usage of the agents is not recorded (D3.32); LangSmith tracing off (D3.33).
+5. `DIGEST_RECIPIENT` held a non-email value; found by the Gmail node ("invalid email address"), fixed in `.env`.
+
+### Open items for Phase 4
+
+- Dashboard (Next.js): the digest and form link to `DASHBOARD_BASE_URL/reports/{review_id}`, which does not exist yet.
+- Public address for the demo: the form (`WEBHOOK_URL`) and report links use `localhost`, so they only open on the host machine.
+- Run the acceptance batch with AKRA, GOTO and WIKA, and force one validation error to observe the retry path (criteria 2 and 3).
+- A sub-workflow called without a `review_id` cannot report its failure, so the batch stays `running` until the D3.8 timeout closes it (seen once; the mapping fix removed the cause).
+- Gemini prices in `.env` (D3.34).

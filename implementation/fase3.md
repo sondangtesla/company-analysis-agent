@@ -1,6 +1,6 @@
 # Phase 3: n8n Review Workflow (Workflow 2, orchestration and agents)
 
-**Status:** In progress. Decisions D3.1–D3.17 approved 2026-12-05, D3.18–D3.31 approved 2026-12-07 (§6).
+**Status:** Complete (2026-12-07; criteria 2 and 3 carried to Phase 4). Decisions D3.1–D3.17 approved 2026-12-05, D3.18–D3.35 approved 2026-12-07 (§6).
 **Planned window:** 9–12 Dec 2026 (as in `STATUS.md`)
 **Sources:** `SPEC.md` §3, §5 · `keputusan_awal_architecture.md` §4 and Change Log (2026-11-27 n8n-first entry, 2026-12-02 entries)
 
@@ -44,7 +44,7 @@ The dashboard (Phase 4); evaluation runs (Phase 5).
 
 | ID | Question | Decision |
 |---|---|---|
-| D3.1 | Gemini model for L3 | A Flash-class model for cost and speed; switch to a Pro-class model if page citations fail the spot check on the case studies. Used: `gemini-3.5-flash` (2026-12-07; `gemini-3.8-flash` answered 503 to every request with this API key; page citations passed the spot check on the GOTO 2025 annual report) |
+| D3.1 | Gemini model for L3 | A Flash-class model for cost and speed; switch to a Pro-class model if page citations fail the spot check on the case studies. Used: `gemini-3.5-flash` (2026-12-07; `gemini-3.8-flash` answered 503 to every request with this API key; page citations passed the spot check on the GOTO 2025 annual report; every production run reports `modelVersion: gemini-3.6-flash`, so Google serves the 3.5 name with 3.6) |
 | D3.2 | OpenAI model for C1 and C3 | `gpt-4.1-mini`. **Deviation 2026-12-07:** `gpt-4.1-mini` is not available to the project API key; C1 and C3 use `gpt-6.1-sol` without a temperature setting (the model rejects it). `LLM_PRICE_*` in `.env` must hold its prices |
 | D3.3 | Item execution | Sequentially, one ticker at a time (Loop Over Items); a failed item does not stop the batch |
 | D3.4 | Decision form mechanism | Gmail "Send and Wait for Response" with a custom form defined as JSON from an expression (one dropdown per ticker); fall back to an n8n Form Trigger page linked from the email if the dynamic form proves unreliable |
@@ -75,6 +75,10 @@ The dashboard (Phase 4); evaluation runs (Phase 5).
 | D3.29 | Form styling | Gmail send-and-wait option Custom Form CSS: 720 px card (94vw on small screens), left-aligned text, bordered ticker cards |
 | D3.30 | Form description | One sentence instead of the email text, so the summary is not shown twice |
 | D3.31 | Email body | Short: subject, one line per ticker (ticker, risk, recommendation), FYI and failed tickers, pointer to the form. send-and-wait centres the text and escapes HTML |
+| D3.32 | Token usage of the OpenAI agents (C1, C3) | Not recorded per item: the AI Agent node does not expose token counts (only its model sub-node does), and reading them would need a Code node. OpenAI cost is read from the OpenAI usage dashboard. Gemini usage (C2) is recorded |
+| D3.33 | LangSmith tracing | Stays off (`LANGSMITH_TRACING=false`); n8n execution data is enough for debugging. Can be switched on later without code changes |
+| D3.34 | Prices in `.env` | Gemini prices are filled by the author from the official price list, so C2 cost is recorded; OpenAI prices stay empty (D3.32) |
+| D3.35 | Phase close | Phase logs, STATUS update and the Phase 4 hand-off prompt (dashboard, public address for the demo links, the silent-stuck batch case) |
 
 ## 7. Acceptance Criteria
 

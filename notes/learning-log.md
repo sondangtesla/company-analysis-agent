@@ -98,3 +98,42 @@
 - **Abnormal return memakai beta 1 tahun** dari model pasar sederhana, tanpa uji signifikansi. Satu berita bisa terlihat "berdampak" padahal itu hanya noise harian.
 - **Toleransi 1% untuk cek angka L3** bersifat arbitrer. Pembulatan laporan dalam miliar atau triliun bisa lolos, atau malah gagal, di tepi batas.
 - **Dispatch ke n8n bersifat sekali kirim**: kalau n8n mati, batch tertahan di `queued` sampai dikirim ulang manual lewat `/dispatch`.
+
+## Fase 3: Workflow Review (WF-C, C1–C3) dan Prompt Agen, 2026-12-05 s.d. 2026-12-07
+
+### Petunjuk belajar (urutan baca yang disarankan)
+
+1. **`n8n/prompts/`**: baca prompt sintesis dulu. Perhatikan bahwa outputnya harus berupa JSON yang lolos validasi `AssessmentOut` di backend. Prompt dan skema adalah satu kontrak.
+2. **`c1_web_research.json`**: pola *validate–retry*.
+   - Agen menulis JSON, lalu backend memvalidasi.
+   - Kalau ditolak (422), pesan error dikirim balik ke agen, maksimal 3 kali.
+   - Kalau tetap gagal, item ditandai failed lewat endpoint failure.
+3. **`c2_document_analysis.json`**: alurnya Drive (PDF terbaru), lalu notebook Gemini, lalu analisis Gemini, lalu POST.
+   - Notebook dibuat sebelum analisis, supaya link-nya ikut tersimpan.
+   - Hasil analisis ditambahkan ke notebook setelah backend menerima datanya.
+4. **`c3_synthesis.json`**: agen memakai tool MCP (`get_review_context`, `get_module_results`, dan lainnya). Agen tidak dikirimi semua data. Ia mengambil sendiri lewat tool, dan secret dicek di `/mcp`.
+5. **`wf_c_review.json`**: orkestrasi.
+   - Loop per item, dengan sub-workflow C1, C2, dan C3.
+   - Setelah semua item selesai: digest, lalu form Gmail *send-and-wait*, lalu POST decisions.
+   - Workflow berhenti menunggu di node Gmail sampai form diisi, maksimal 7 hari.
+6. **`backend/digest.py`**: HTML digest per kartu ticker. Hanya memakai tag polos, karena n8n menghapus `style` dan `class`.
+
+### Titik rawan bug
+
+- **Slot Header Auth terisi otomatis saat import.** n8n memasang credential Header Auth pertama yang ditemukan. Akibatnya webhook WF-C memakai credential Tavily dan semua dispatch kena 403. Setiap selesai import, cek credential di semua node.
+- **Mapping input Execute Workflow hilang** saat sub-workflow dipilih dari daftar. C3 menerima `review_id: null`, POST ke `/items/null/...` kena 404, gagalnya pun tidak bisa dilaporkan, dan batch macet di `running` tanpa error. Pelajaran: kegagalan yang "diam" lebih berbahaya daripada yang merah.
+- **Workflow "success" belum tentu hasilnya benar.** Status hijau di n8n hanya berarti tidak ada node yang error. Cek hasilnya di data (status batch dan item).
+- **Retry from failed node memakai data lama.** Setelah `.env` diperbaiki, retry tetap membawa alamat email yang lama.
+- **Model tidak tersedia memberi 503, bukan 404** (`gemini-3.8-flash`). Retry tidak membantu kalau sumber masalahnya model. Tes langsung dengan permintaan sederhana ("halo").
+- **Tavily: nama header adalah `Authorization`** dan nilainya `Bearer tvly-...`. Nama credential tidak sama dengan nama header.
+- **PowerShell 5.1:** `Invoke-RestMethod` membaca array JSON sebagai satu objek. Pakai `| ForEach-Object { $_ }` sebelum `Where-Object`.
+- **Webhook produksi menjalankan versi yang di-publish.** Save saja tidak cukup.
+
+### Kelemahan (untuk dipelajari, tidak diperbaiki sekarang)
+
+- **Token OpenAI untuk agen C1/C3 tidak tercatat**, karena node AI Agent tidak mengeluarkan jumlah token. Biaya hanya terlihat di dashboard OpenAI.
+- **Link form dan laporan memakai localhost**, jadi hanya bisa dibuka dari laptop yang menjalankan Docker.
+- **Jalur retry 422 belum pernah teruji di kondisi nyata**: semua run lolos di percobaan pertama.
+- **Tidak ada polling status sumber notebook**: notebook bisa saja belum selesai memproses PDF saat link-nya dibuka.
+- **Nama model bisa diarahkan diam-diam oleh penyedia**: Google melaporkan versi 3.6 walaupun yang diminta 3.5. Hasil bisa berubah tanpa ada perubahan di workflow.
+- **Batch bisa macet di `running`** kalau sub-workflow gagal sebelum tahu `review_id`-nya. Batch itu baru ditutup oleh timeout D3.8 (`REVIEW_TIMEOUT_MINUTES`), jadi analis menunggu lama tanpa tahu penyebabnya.
