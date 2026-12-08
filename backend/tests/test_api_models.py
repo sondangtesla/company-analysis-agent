@@ -20,6 +20,8 @@ def test_dashboard_gets_have_typed_responses():
         schema = paths[path]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
         ref = schema.get("$ref") or schema.get("items", {}).get("$ref", "")
         assert ref.endswith(f"/{model}"), f"{path} -> {schema}"
+    created = paths["/reviews"]["post"]["responses"]["201"]["content"]["application/json"]["schema"]
+    assert created["$ref"].endswith("/BatchCreated")
 
 
 def test_numeric_columns_stay_strings_and_unknown_keys_are_dropped():

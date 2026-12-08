@@ -1,5 +1,344 @@
 {
+  "active": true,
+  "connections": {
+    "Review webhook": {
+      "main": [
+        [
+          {
+            "node": "Answer FastAPI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Answer FastAPI": {
+      "main": [
+        [
+          {
+            "node": "Status collecting",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Status collecting": {
+      "main": [
+        [
+          {
+            "node": "Get batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get batch": {
+      "main": [
+        [
+          {
+            "node": "Split items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split items": {
+      "main": [
+        [
+          {
+            "node": "Open items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Open items": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "Final batch",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Current item",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Current item": {
+      "main": [
+        [
+          {
+            "node": "Needs L2?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs L2?": {
+      "main": [
+        [
+          {
+            "node": "Run C1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Needs L3?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run C1": {
+      "main": [
+        [
+          {
+            "node": "C1 returned?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "C1 failed?": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Needs L3?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs L3?": {
+      "main": [
+        [
+          {
+            "node": "Run C2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Status running",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run C2": {
+      "main": [
+        [
+          {
+            "node": "C2 returned?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "C2 failed?": {
+      "main": [
+        [
+          {
+            "node": "Status running",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Status running",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Status running": {
+      "main": [
+        [
+          {
+            "node": "Run C3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run C3": {
+      "main": [
+        [
+          {
+            "node": "C3 returned?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Final batch": {
+      "main": [
+        [
+          {
+            "node": "Awaiting decision?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Awaiting decision?": {
+      "main": [
+        [
+          {
+            "node": "Digest email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Digest email": {
+      "main": [
+        [
+          {
+            "node": "POST email-sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST email-sent": {
+      "main": [
+        [
+          {
+            "node": "Send digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "C3 returned?": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "POST no result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST no result": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "C1 returned?": {
+      "main": [
+        [
+          {
+            "node": "C1 failed?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "POST no result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "C2 returned?": {
+      "main": [
+        [
+          {
+            "node": "C2 failed?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "POST no C2 result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST no C2 result": {
+      "main": [
+        [
+          {
+            "node": "Status running",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "id": "M3rYsOpmvBUKTalm",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
   "name": "WF-C Review",
+  "nodeGroups": [],
   "nodes": [
     {
       "parameters": {
@@ -315,7 +654,8 @@
       "position": [
         2160,
         480
-      ]
+      ],
+      "alwaysOutputData": true
     },
     {
       "parameters": {
@@ -347,7 +687,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        2384,
+        2656,
         480
       ]
     },
@@ -381,8 +721,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        2720,
-        672
+        2880,
+        608
       ]
     },
     {
@@ -483,9 +823,10 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
       "position": [
-        2928,
-        496
-      ]
+        3056,
+        464
+      ],
+      "alwaysOutputData": true
     },
     {
       "parameters": {
@@ -517,8 +858,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        3104,
-        640
+        3296,
+        512
       ]
     },
     {
@@ -537,8 +878,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        3376,
-        704
+        3600,
+        512
       ],
       "credentials": {
         "httpHeaderAuth": {
@@ -645,9 +986,10 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
       "position": [
-        3600,
-        704
-      ]
+        3776,
+        656
+      ],
+      "alwaysOutputData": true
     },
     {
       "parameters": {
@@ -717,20 +1059,13 @@
               "type": "string"
             },
             {
-              "id": "e3acea4b-eee9-46e3-9b1c-a98db24d1be5",
-              "name": "message",
-              "value": "={{ [$json.digest.subject, '', ...$json.digest.needs_decision.map(r => r.ticker + ' - ' + r.risk_level + ' - ' + r.recommendation), ...($json.digest.fyi.length ? ['FYI: ' + $json.digest.fyi.map(r => r.ticker).join(', ')] : []), ...($json.digest.failed.length ? ['Gagal: ' + $json.digest.failed.map(r => r.ticker).join(', ')] : []), '', 'Detail dan link laporan ada di form keputusan.'].join('\\n') }}",
-              "type": "string"
-            },
-            {
-              "id": "4d2584af-fec5-4157-b8ca-99a8608d8910",
-              "name": "form",
-              "value": "={{ JSON.stringify([{ fieldType: 'html', html: $json.digest_html }, { fieldLabel: 'Setujui semua sesuai rekomendasi AI', fieldType: 'checkbox', fieldOptions: { values: [{ option: 'Ya, setujui semua' }] } }, ...$json.digest.needs_decision.concat($json.digest.fyi).map(r => ({ fieldLabel: r.ticker + ' keputusan', fieldType: 'dropdown', defaultValue: r.recommendation, requiredField: true, fieldOptions: { values: (r.review_type === 'partner' ? ['CONTINUE', 'CONTINUE_WITH_CONDITIONS', 'TERMINATE'] : ['PROCEED', 'PROCEED_WITH_CONDITIONS', 'DO_NOT_PROCEED']).map(o => ({ option: o })) } })), { fieldLabel: 'Catatan', fieldType: 'textarea', placeholder: 'Opsional, berlaku untuk semua keputusan' }]) }}",
+              "id": "bba41257-da30-4730-a4ed-59915e6b24a9",
+              "name": "html",
+              "value": "={{ $json.digest_html }}",
               "type": "string"
             }
           ]
         },
-        "includeOtherFields": true,
         "options": {}
       },
       "id": "91bb490b-302b-4e96-87bb-2c8f07c4ea53",
@@ -738,8 +1073,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        2160,
-        256
+        2112,
+        96
       ]
     },
     {
@@ -755,8 +1090,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2400,
-        256
+        2352,
+        96
       ],
       "credentials": {
         "httpHeaderAuth": {
@@ -767,37 +1102,22 @@
     },
     {
       "parameters": {
-        "operation": "sendAndWait",
         "sendTo": "={{ $('Final batch').first().json.digest_recipient }}",
         "subject": "={{ $('Digest email').first().json.subject }}",
-        "message": "={{ $('Digest email').first().json.message }}",
-        "responseType": "customForm",
-        "defineForm": "json",
-        "jsonOutput": "={{ $('Digest email').first().json.form }}",
+        "message": "={{ $('Digest email').first().json.html }}",
         "options": {
-          "messageButtonLabel": "Buka form keputusan",
-          "responseFormTitle": "Keputusan review risiko mitra",
-          "responseFormDescription": "Tinjau ringkasan di bawah, lalu simpan keputusan untuk setiap ticker.",
-          "responseFormButtonLabel": "Simpan keputusan",
-          "responseFormCustomCss": ":root { --container-width: 720px; }\n@media (max-width: 760px) { :root { --container-width: 94vw; } }\n.form-header p { text-align: left; }\ndiv.html h3 { margin-top: 20px; border-bottom: 1px solid #dbdfe7; padding-bottom: 4px; }\ndiv.html div { border: 1px solid #dbdfe7; border-radius: 8px; padding: 12px 16px; margin: 12px 0; }\ndiv.html div div { border: none; padding: 0; margin: 0; }\ndiv.html h4 { margin: 0 0 6px; font-size: 15px; color: #101828; }\ndiv.html p { margin: 4px 0; }",
-          "limitWaitTime": {
-            "values": {
-              "resumeAmount": 7,
-              "resumeUnit": "days"
-            }
-          },
           "appendAttribution": false
         }
       },
-      "id": "b905da7c-5e49-4393-b51e-ddd410196d51",
-      "name": "Send digest and wait",
       "type": "n8n-nodes-base.gmail",
-      "typeVersion": 2.1,
+      "typeVersion": 2.2,
       "position": [
-        2640,
-        256
+        2576,
+        96
       ],
-      "webhookId": "792b2958-914a-4058-8d75-7c853a2fde6b",
+      "id": "99f99c55-b341-42cf-b6ab-8d025e35e0fd",
+      "name": "Send digest",
+      "webhookId": "c0c86e55-502b-4b48-9906-dc3868d3e047",
       "credentials": {
         "gmailOAuth2": {
           "id": "3RI6nLX1j0sXTvl8",
@@ -811,15 +1131,16 @@
           "options": {
             "caseSensitive": true,
             "leftValue": "",
-            "typeValidation": "loose",
-            "version": 2
+            "typeValidation": "strict",
+            "version": 4
           },
           "conditions": [
             {
-              "id": "91199085-85b6-4cc2-8303-d18cb0ae99a7",
-              "leftValue": "={{ $json.data }}",
+              "id": "8d4bbc9e-8c95-4ca8-995d-583d9dd31e36",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "",
               "operator": {
-                "type": "object",
+                "type": "string",
                 "operation": "notEmpty",
                 "singleValue": true
               }
@@ -827,326 +1148,141 @@
           ],
           "combinator": "and"
         },
-        "looseTypeValidation": true,
         "options": {}
       },
-      "id": "ed6485df-15ea-4e3e-9ca9-72975e3cc5fc",
-      "name": "Form answered?",
       "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
+      "typeVersion": 2.4,
       "position": [
-        2880,
-        256
-      ]
+        2384,
+        416
+      ],
+      "id": "5f1839f2-cfd4-4547-bab8-9d136ccb557f",
+      "name": "C1 returned?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "8d4bbc9e-8c95-4ca8-995d-583d9dd31e36",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        4064,
+        656
+      ],
+      "id": "7c0797d6-c785-4e9e-839a-17b08c4f360f",
+      "name": "C3 returned?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "8d4bbc9e-8c95-4ca8-995d-583d9dd31e36",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        3344,
+        272
+      ],
+      "id": "aca9698c-c1a1-46ff-b4e4-e2de005affe6",
+      "name": "C2 returned?"
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $env.FASTAPI_BASE_URL }}/reviews/{{ $('Review webhook').first().json.body.batch_id }}/decisions",
+        "url": "={{ $env.FASTAPI_BASE_URL }}/reviews/items/{{ $('Current item').first().json.review_id }}/failure",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ decisions: $('Final batch').first().json.digest.needs_decision.concat($('Final batch').first().json.digest.fyi).map(r => ({ review_id: r.review_id, final_decision: ($json.data['Setujui semua sesuai rekomendasi AI'] ?? []).length ? r.recommendation : ($json.data[r.ticker + ' keputusan'] || r.recommendation), decision_notes: $json.data['Catatan'] || null })) }) }}",
+        "jsonBody": "={{ JSON.stringify({ error_message: $prevNode.name.slice(0, 2) + ' returned no result (the sub-workflow ended without a Return node)' }) }}",
         "options": {}
       },
-      "id": "169de953-6a3d-4ddb-8068-9f7ce5b0dae8",
-      "name": "POST decisions",
       "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
+      "typeVersion": 4.5,
       "position": [
-        3120,
-        176
+        3984,
+        -112
       ],
+      "id": "a83ff0ae-989c-4215-903d-bc2bf48f821c",
+      "name": "POST no result",
       "credentials": {
         "httpHeaderAuth": {
           "id": "iEyhtKjY6jUwamgR",
           "name": "FastAPI secret"
         }
-      }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL }}/reviews/items/{{ $('Current item').first().json.review_id }}/failure",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ error_message: 'C2 returned no result (the sub-workflow ended without a Return node)', step: 'document_analysis' }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3632,
+        288
+      ],
+      "id": "065822f8-a264-40e9-ad1d-c685ca133488",
+      "name": "POST no C2 result",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "iEyhtKjY6jUwamgR",
+          "name": "FastAPI secret"
+        }
+      },
+      "onError": "continueRegularOutput"
     }
   ],
   "pinData": {},
-  "connections": {
-    "Review webhook": {
-      "main": [
-        [
-          {
-            "node": "Answer FastAPI",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Answer FastAPI": {
-      "main": [
-        [
-          {
-            "node": "Status collecting",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Status collecting": {
-      "main": [
-        [
-          {
-            "node": "Get batch",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Get batch": {
-      "main": [
-        [
-          {
-            "node": "Split items",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Split items": {
-      "main": [
-        [
-          {
-            "node": "Open items",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Open items": {
-      "main": [
-        [
-          {
-            "node": "Loop Over Items",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Loop Over Items": {
-      "main": [
-        [
-          {
-            "node": "Final batch",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Current item",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Current item": {
-      "main": [
-        [
-          {
-            "node": "Needs L2?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Needs L2?": {
-      "main": [
-        [
-          {
-            "node": "Run C1",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Needs L3?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Run C1": {
-      "main": [
-        [
-          {
-            "node": "C1 failed?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "C1 failed?": {
-      "main": [
-        [
-          {
-            "node": "Loop Over Items",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Needs L3?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Needs L3?": {
-      "main": [
-        [
-          {
-            "node": "Run C2",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Status running",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Run C2": {
-      "main": [
-        [
-          {
-            "node": "C2 failed?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "C2 failed?": {
-      "main": [
-        [
-          {
-            "node": "Loop Over Items",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Status running",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Status running": {
-      "main": [
-        [
-          {
-            "node": "Run C3",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Run C3": {
-      "main": [
-        [
-          {
-            "node": "Loop Over Items",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Final batch": {
-      "main": [
-        [
-          {
-            "node": "Awaiting decision?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Awaiting decision?": {
-      "main": [
-        [
-          {
-            "node": "Digest email",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Digest email": {
-      "main": [
-        [
-          {
-            "node": "POST email-sent",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "POST email-sent": {
-      "main": [
-        [
-          {
-            "node": "Send digest and wait",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Send digest and wait": {
-      "main": [
-        [
-          {
-            "node": "Form answered?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Form answered?": {
-      "main": [
-        [
-          {
-            "node": "POST decisions",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    }
-  },
-  "active": true,
   "settings": {
     "executionOrder": "v1",
     "binaryMode": "separate",
@@ -1154,14 +1290,9 @@
     "errorWorkflow": "EGivLPbkGBnCMRg8",
     "timezone": "Asia/Jakarta",
     "callerPolicy": "workflowsFromSameOwner",
-    "availableInMCP": false
+    "availableInMCP": false,
+    "saveExecutionProgress": true
   },
-  "versionId": "a8df23fc-a54e-4f01-a025-fa1ec3e9c109",
-  "meta": {
-    "templateCredsSetupCompleted": true,
-    "instanceId": "5cd5ba21dae178406837e5194e9319cfcb86a9d8ec789c61b5fa701b166a4ced"
-  },
-  "nodeGroups": [],
-  "id": "M3rYsOpmvBUKTalm",
-  "tags": []
+  "tags": [],
+  "versionId": "9f50042c-ed33-44de-b274-c4bb506924b1"
 }

@@ -124,13 +124,18 @@ select w.*, s.as_of_date as score_as_of, s.total_score, s.band, s.reliable as sc
        m.as_of_date as market_as_of, m.close, m.flags as market_flags, m.beta_1y, m.relative_volatility,
        m.relative_drawdown_90d,
        coalesce(e.open_event_count, 0) as open_event_count,
-       v.suggested_modules, v.trigger_reason as suggestion_reason
+       v.suggested_modules, v.trigger_reason as suggestion_reason,
+       d.last_decision, d.last_decision_at
 from ops.watchlist w
 left join latest_score s using (ticker)
 left join latest_ratio r using (ticker)
 left join latest_market m using (ticker)
 left join open_events e using (ticker)
 left join gold.v_review_suggestions v using (ticker)
+left join lateral (
+  select i.final_decision as last_decision, i.decided_at as last_decision_at from review.items i
+  where i.ticker = w.ticker and i.final_decision is not null order by i.decided_at desc limit 1
+) d on true
 {where}
 order by w.ticker
 """

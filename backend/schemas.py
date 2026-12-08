@@ -447,6 +447,12 @@ class GoingConcernIn(StrictModel):
         return self
 
 
+class DocumentReuseIn(StrictModel):
+    """C2 asks whether this PDF was analysed before (D4.22)."""
+    report_file_md5: str = Field(..., min_length=1, max_length=64)
+    report_file_name: Optional[str] = None
+
+
 class DocumentAnalysisOut(StrictModel):
     fiscal_year: int = Field(..., ge=2000, le=2100)
     disclosed_risks: list[L3Finding] = Field(..., min_length=1, description="(a)")
@@ -457,9 +463,10 @@ class DocumentAnalysisOut(StrictModel):
     going_concern: GoingConcernIn
     notebook_url: Optional[str] = None
     report_file_name: Optional[str] = None
+    report_file_md5: Optional[str] = Field(None, description="Drive md5Checksum of the analysed PDF (D4.22)")
     llm_usage: Optional[list[LlmUsageIn]] = None
 
-    @field_validator("notebook_url", "report_file_name", mode="before")
+    @field_validator("notebook_url", "report_file_name", "report_file_md5", mode="before")
     @classmethod
     def _blank(cls, v: Any) -> Any:
         return _blank_to_none(v)
@@ -561,6 +568,11 @@ class DecisionIn(BaseModel):
         if self.review_id is None and not self.ticker:
             raise ValueError("each decision needs a review_id or a ticker")
         return self
+
+
+class DashboardDecisionsIn(BaseModel):
+    """D4.19: decisions saved from the dashboard decision page; `decided_by` is DIGEST_RECIPIENT."""
+    decisions: list[DecisionIn] = Field(..., min_length=1)
 
 
 class DecisionsIn(BaseModel):

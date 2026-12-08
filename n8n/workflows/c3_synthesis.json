@@ -1,5 +1,200 @@
 {
+  "active": true,
+  "connections": {
+    "When called by WF-C": {
+      "main": [
+        [
+          {
+            "node": "Has review_id?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "First attempt": {
+      "main": [
+        [
+          {
+            "node": "Build prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build prompt": {
+      "main": [
+        [
+          {
+            "node": "Synthesis agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Synthesis agent": {
+      "main": [
+        [
+          {
+            "node": "POST assessment",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Agent error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST assessment": {
+      "main": [
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Result": {
+      "main": [
+        [
+          {
+            "node": "Return stored",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Attempts left?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Validation failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attempts left?": {
+      "main": [
+        [
+          {
+            "node": "Next attempt",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Validation failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Next attempt": {
+      "main": [
+        [
+          {
+            "node": "Build prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validation failed": {
+      "main": [
+        [
+          {
+            "node": "POST failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agent error": {
+      "main": [
+        [
+          {
+            "node": "POST failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST failure": {
+      "main": [
+        [
+          {
+            "node": "Return failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Synthesis agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Python MCP tools": {
+      "ai_tool": [
+        [
+          {
+            "node": "Synthesis agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has review_id?": {
+      "main": [
+        [
+          {
+            "node": "First attempt",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "no review_id",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "id": "pbd7P82AVWVrZ7M3",
+  "meta": null,
   "name": "C3 Synthesis",
+  "nodeGroups": [],
   "nodes": [
     {
       "parameters": {
@@ -50,8 +245,8 @@
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "typeVersion": 1.1,
       "position": [
-        0,
-        384
+        -320,
+        608
       ]
     },
     {
@@ -118,7 +313,7 @@
         "promptType": "define",
         "text": "={{ $json.prompt }}",
         "options": {
-          "systemMessage": "You are a senior counterparty-risk analyst for an Indonesian company. You combine the evidence of one review into one verdict for the decision maker. Python already computed every number; you interpret them. You never invent figures, sources, pages or dates.\n\nTOOLS (MCP)\n1. get_review_context(review_id): ALWAYS call first. Watchlist data, review_type, modules, trigger_reason, evaluation purpose, deal value and the gold snapshot (quantitative score and band, aspect scores, ratios, market signals, flags, open change events).\n2. get_module_results(review_id): ALWAYS call. L2 web research with the event study (stock return and abnormal return around each article), L3 document analysis with figure checks, and whether the report location is missing.\n3. search_past_insights(ticker, query, review_id): insights from EARLIER reviews of this ticker. Call it once or twice with the main themes; mention a past insight only when it matters (e.g. a repeated problem).\n4. get_relationship_assessment(ticker): ALWAYS call for review_type \"partner\". The latest internal assessment (payment timeliness, delivery quality, incidents, previous conditions met) and the one before.\n\nRULES\n- Quote numbers exactly as the tools return them; you may round for readability (e.g. 0.0523 -> 5,2%) but never change them. Returns and ratios are decimals (0.05 = 5%).\n- Use only the modules listed in \"modules\". Do not discuss a module that was not selected. If L3 was selected but the report location is missing, say in risk_summary_reason that document analysis was not possible.\n- Citations in text: news as (News: <source>, <YYYY-MM-DD>), report as (Report p.<page>, <section>).\n- Calibrate by review type, evaluation purpose and deal value: a minority investment or joint venture and a large deal value need a higher bar than a small strategic partnership.\n- Write every text field in Bahasa Indonesia.\n\nRISK LEVEL\n- HIGH: any HIGH flag or HIGH open event that the evidence does not resolve, band \"weak\", going-concern doubt, adverse / disclaimer / qualified opinion, or serious negative news (default, fraud, sanctions, major legal case).\n- MEDIUM: band \"needs_attention\", MEDIUM flags or events, mixed news, a poor relationship assessment, or an unresolved important gap.\n- LOW: band \"healthy\", no material flags or events, neutral or positive evidence.\n- When the score is not reliable (score_reliable false / low data coverage), say so and rely more on flags and evidence.\n\nRECOMMENDATION\n- candidate: PROCEED | PROCEED_WITH_CONDITIONS | DO_NOT_PROCEED. partner: CONTINUE | CONTINUE_WITH_CONDITIONS | TERMINATE. Use only the set of the review type.\n- *_WITH_CONDITIONS needs 1 to 5 concrete, checkable conditions (e.g. bank guarantee, shorter payment terms, quarterly covenant reporting). Other recommendations: empty list.\n\nFIELDS\n- ticker, review_type, modules, trigger_reason: copy EXACTLY from get_review_context.\n- risk_level: LOW | MEDIUM | HIGH.\n- headline: one line for the digest email, max 200 characters.\n- risk_summary_reason: the reasoning behind the risk level and the recommendation, max 999 characters.\n- key_changes: what changed since the last review or what triggered this one (open events, new flags, major news); may be empty.\n- quant_analysis: required when L1 is selected, otherwise null. Interpret score and band, the weakest aspect scores, ratio trends over the annual periods, market signals against the IHSG, flags.\n- price_news_correlation: required when L2 is selected, otherwise null. From the event study: (1) negative news followed by a price drop (abnormal return), (2) price drops with no explaining news, (3) major news with no price reaction. Name the article and the abnormal return t+1 / t+5; say when returns are missing (no date or no price data).\n- relationship_assessment: required for partner reviews, otherwise null. Summarise the latest internal assessment and its change from the previous one; when none exists write that no internal assessment is available yet.\n- recommendation, recommended_conditions as above.\n\nOUTPUT\n- Return ONLY one JSON object, no Markdown, no comments, exactly these fields:\n{ \"ticker\", \"review_type\", \"modules\", \"trigger_reason\", \"risk_level\", \"headline\", \"risk_summary_reason\", \"key_changes\", \"quant_analysis\", \"price_news_correlation\", \"relationship_assessment\", \"recommendation\", \"recommended_conditions\" }",
+          "systemMessage": "You are a senior counterparty-risk analyst for an Indonesian company. You combine the evidence of one review into one verdict for the decision maker. Python already computed every number; you interpret them. You never invent figures, sources, pages or dates.\n\nTOOLS (MCP)\n1. get_review_context(review_id): ALWAYS call first. Watchlist data, review_type, modules, trigger_reason, evaluation purpose, deal value and the gold snapshot (quantitative score and band, aspect scores, ratios, market signals, flags, open change events).\n2. get_module_results(review_id): ALWAYS call. L2 web research with the event study (stock return and abnormal return around each article), L3 document analysis with figure checks, whether the report location is missing, and document_analysis_error when the L3 analysis failed.\n3. search_past_insights(ticker, query, review_id): insights from EARLIER reviews of this ticker. Call it once or twice with the main themes; mention a past insight only when it matters (e.g. a repeated problem).\n4. get_relationship_assessment(ticker): ALWAYS call for review_type \"partner\". The latest internal assessment (payment timeliness, delivery quality, incidents, previous conditions met) and the one before.\n\nRULES\n- Quote numbers exactly as the tools return them; you may round for readability (e.g. 0.0523 -> 5,2%) but never change them. Returns and ratios are decimals (0.05 = 5%).\n- Use only the modules listed in \"modules\". Do not discuss a module that was not selected. If L3 was selected but the report location is missing, say in risk_summary_reason that document analysis was not possible. If document_analysis_error is set, the annual report analysis failed: say so in risk_summary_reason, do not guess what the report says, and treat it as an unresolved important gap.\n- Citations in text: news as (News: <source>, <YYYY-MM-DD>), report as (Report p.<page>, <section>).\n- Calibrate by review type, evaluation purpose and deal value: a minority investment or joint venture and a large deal value need a higher bar than a small strategic partnership.\n- Write every text field in Bahasa Indonesia.\n\nRISK LEVEL\n- HIGH: any HIGH flag or HIGH open event that the evidence does not resolve, band \"weak\", going-concern doubt, adverse / disclaimer / qualified opinion, or serious negative news (default, fraud, sanctions, major legal case).\n- MEDIUM: band \"needs_attention\", MEDIUM flags or events, mixed news, a poor relationship assessment, or an unresolved important gap.\n- LOW: band \"healthy\", no material flags or events, neutral or positive evidence.\n- When the score is not reliable (score_reliable false / low data coverage), say so and rely more on flags and evidence.\n\nRECOMMENDATION\n- candidate: PROCEED | PROCEED_WITH_CONDITIONS | DO_NOT_PROCEED. partner: CONTINUE | CONTINUE_WITH_CONDITIONS | TERMINATE. Use only the set of the review type.\n- *_WITH_CONDITIONS needs 1 to 5 concrete, checkable conditions (e.g. bank guarantee, shorter payment terms, quarterly covenant reporting). Other recommendations: empty list.\n\nFIELDS\n- ticker, review_type, modules, trigger_reason: copy EXACTLY from get_review_context.\n- risk_level: LOW | MEDIUM | HIGH.\n- headline: one line for the digest email, max 200 characters.\n- risk_summary_reason: the reasoning behind the risk level and the recommendation, max 999 characters.\n- key_changes: what changed since the last review or what triggered this one (open events, new flags, major news); may be empty.\n- quant_analysis: required when L1 is selected, otherwise null. Interpret score and band, the weakest aspect scores, ratio trends over the annual periods, market signals against the IHSG, flags.\n- price_news_correlation: required when L2 is selected, otherwise null. From the event study: (1) negative news followed by a price drop (abnormal return), (2) price drops with no explaining news, (3) major news with no price reaction. Name the article and the abnormal return t+1 / t+5; say when returns are missing (no date or no price data).\n- relationship_assessment: required for partner reviews, otherwise null. Summarise the latest internal assessment and its change from the previous one; when none exists write that no internal assessment is available yet.\n- recommendation, recommended_conditions as above.\n\nOUTPUT\n- Return ONLY one JSON object, no Markdown, no comments, exactly these fields:\n{ \"ticker\", \"review_type\", \"modules\", \"trigger_reason\", \"risk_level\", \"headline\", \"risk_summary_reason\", \"key_changes\", \"quant_analysis\", \"price_news_correlation\", \"relationship_assessment\", \"recommendation\", \"recommended_conditions\" }",
           "maxIterations": 15
         }
       },
@@ -538,183 +733,57 @@
         2208,
         560
       ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "ab569bb7-95c7-4423-8d90-09316546e862",
+              "leftValue": "={{ $json.review_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": "=",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -80,
+        608
+      ],
+      "id": "2cd7cc41-0fbd-4164-81b0-78afafa382f5",
+      "name": "Has review_id?"
+    },
+    {
+      "parameters": {
+        "errorMessage": "No review_id received from WF-C"
+      },
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        256,
+        752
+      ],
+      "id": "a2d46c4e-560a-42ec-8942-b6811a620133",
+      "name": "no review_id"
     }
   ],
   "pinData": {},
-  "connections": {
-    "When called by WF-C": {
-      "main": [
-        [
-          {
-            "node": "First attempt",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "First attempt": {
-      "main": [
-        [
-          {
-            "node": "Build prompt",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Build prompt": {
-      "main": [
-        [
-          {
-            "node": "Synthesis agent",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Synthesis agent": {
-      "main": [
-        [
-          {
-            "node": "POST assessment",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Agent error",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "POST assessment": {
-      "main": [
-        [
-          {
-            "node": "Result",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Result": {
-      "main": [
-        [
-          {
-            "node": "Return stored",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Attempts left?",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Validation failed",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Attempts left?": {
-      "main": [
-        [
-          {
-            "node": "Next attempt",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Validation failed",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Next attempt": {
-      "main": [
-        [
-          {
-            "node": "Build prompt",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Validation failed": {
-      "main": [
-        [
-          {
-            "node": "POST failure",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Agent error": {
-      "main": [
-        [
-          {
-            "node": "POST failure",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "POST failure": {
-      "main": [
-        [
-          {
-            "node": "Return failed",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "OpenAI Chat Model": {
-      "ai_languageModel": [
-        [
-          {
-            "node": "Synthesis agent",
-            "type": "ai_languageModel",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Python MCP tools": {
-      "ai_tool": [
-        [
-          {
-            "node": "Synthesis agent",
-            "type": "ai_tool",
-            "index": 0
-          }
-        ]
-      ]
-    }
-  },
-  "active": true,
   "settings": {
     "executionOrder": "v1",
     "binaryMode": "separate",
@@ -722,15 +791,9 @@
     "errorWorkflow": "EGivLPbkGBnCMRg8",
     "timezone": "Asia/Jakarta",
     "callerPolicy": "workflowsFromSameOwner",
-    "executionTimeout": -1,
     "availableInMCP": false,
-    "redactCallerExecutions": true
+    "saveExecutionProgress": true
   },
-  "versionId": "cb98a34c-a950-44de-9b32-e35a0f3820ec",
-  "meta": {
-    "instanceId": "5cd5ba21dae178406837e5194e9319cfcb86a9d8ec789c61b5fa701b166a4ced"
-  },
-  "nodeGroups": [],
-  "id": "pbd7P82AVWVrZ7M3",
-  "tags": []
+  "tags": [],
+  "versionId": "bd636e30-e428-4238-9e08-063c668b7c5f"
 }

@@ -1,0 +1,159 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* Dark mode follows the operating-system setting (D4.7); no theme toggle. */
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+@theme inline {
+  --color-risk-high: var(--risk-high);
+  --color-risk-medium: var(--risk-medium);
+  --color-risk-low: var(--risk-low);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-sans);
+  --font-heading: var(--font-sans);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* Design tokens (D4.18, "decision slip"): ink on cool paper, one indigo action colour,
+   risk colours only for risk and always next to a text label. */
+:root {
+  --paper: #eef1f5;
+  --sheet: #ffffff;
+  --ink: #1b2633;
+  --rule: #d3dae3;
+  --action: #2c4a8c;
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --card: var(--sheet);
+  --card-foreground: var(--ink);
+  --popover: var(--sheet);
+  --popover-foreground: var(--ink);
+  --primary: var(--action);
+  --primary-foreground: #ffffff;
+  --secondary: #e2e7ee;
+  --secondary-foreground: var(--ink);
+  --muted: #e6eaf0;
+  --muted-foreground: #556273;
+  --accent: #e2e7ee;
+  --accent-foreground: var(--ink);
+  --destructive: #b42318;
+  --border: var(--rule);
+  --input: #c3ccd8;
+  --ring: var(--action);
+  --chart-1: #257de0;
+  --chart-2: #757575;
+  --chart-3: #b54708;
+  --chart-4: #067647;
+  --chart-5: #b42318;
+  --radius: 0.375rem;
+  --sidebar: var(--sheet);
+  --sidebar-foreground: var(--ink);
+  --sidebar-primary: var(--action);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e2e7ee;
+  --sidebar-accent-foreground: var(--ink);
+  --sidebar-border: var(--rule);
+  --sidebar-ring: var(--action);
+  --risk-high: #b42318;
+  --risk-medium: #b54708;
+  --risk-low: #067647;
+  /* Chart series (dataviz reference palette, validated): the ticker; IHSG is a gray reference line */
+  --series-1: #257de0;
+  --series-benchmark: #757575;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #18212c;
+    --sheet: #202b38;
+    --ink: #e5eaf0;
+    --rule: #334051;
+    --action: #9db4e6;
+    --primary-foreground: #18212c;
+    --secondary: #2a3644;
+    --muted: #2a3644;
+    --muted-foreground: #a0acbb;
+    --accent: #2a3644;
+    --destructive: #f97066;
+    --input: #3d4b5e;
+    --sidebar-primary-foreground: #18212c;
+    --sidebar-accent: #2a3644;
+    --risk-high: #f97066;
+    --risk-medium: #f5a35c;
+    --risk-low: #4cc98c;
+    --series-1: #338ced;
+    --series-benchmark: #9c9c9c;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+    font-feature-settings: "tnum" 1;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+}
+
+/* The one loud element (D4.18): ticker codes set condensed and heavy, like a quote board. */
+@utility ticker {
+  font-variation-settings: "wdth" 75;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1;
+}
+
+/* Risk rule: the thick left edge of a slip or row; colour set by data-risk. */
+@utility risk-rule {
+  border-left: 4px solid var(--rule);
+  &[data-risk="HIGH"] { border-left-color: var(--risk-high); }
+  &[data-risk="MEDIUM"] { border-left-color: var(--risk-medium); }
+  &[data-risk="LOW"] { border-left-color: var(--risk-low); }
+}

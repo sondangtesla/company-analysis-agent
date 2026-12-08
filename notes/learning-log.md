@@ -137,3 +137,43 @@
 - **Tidak ada polling status sumber notebook**: notebook bisa saja belum selesai memproses PDF saat link-nya dibuka.
 - **Nama model bisa diarahkan diam-diam oleh penyedia**: Google melaporkan versi 3.6 walaupun yang diminta 3.5. Hasil bisa berubah tanpa ada perubahan di workflow.
 - **Batch bisa macet di `running`** kalau sub-workflow gagal sebelum tahu `review_id`-nya. Batch itu baru ditutup oleh timeout D3.8 (`REVIEW_TIMEOUT_MINUTES`), jadi analis menunggu lama tanpa tahu penyebabnya.
+
+## Fase 4: Dashboard, 2026-12-07 s.d. 2026-12-08
+
+### Petunjuk belajar (urutan baca yang disarankan)
+
+1. **`frontend/src/lib/api.ts` dan `api-types.ts`**: dashboard tidak menulis tipe sendiri. Tipe di-generate dari OpenAPI FastAPI (`npm run gen:api`). Kalau model Pydantic berubah, generate ulang, lalu `tsc` langsung menunjukkan bagian yang rusak.
+2. **`frontend/src/app/` lalu `components/`**: satu folder per halaman. Halaman memuat data, komponen hanya menampilkan. Mulai dari `batches/batch-view.tsx`: polling 10 detik, tombol batal dengan konfirmasi, dan link ke halaman keputusan.
+3. **`backend/digest.py`**: email HTML dibuat dengan tabel dan style inline, karena klien email (Gmail) tidak membaca CSS modern. Bandingkan dengan dashboard yang memakai Tailwind.
+4. **`backend/reviews.py`**, tiga fungsi baru:
+   - `cancel_batch`: menghentikan eksekusi n8n lewat API publiknya, lalu menandai batch.
+   - `store_failure`: kegagalan L3 tidak menggagalkan item.
+   - `reuse_document_analysis`: memakai ulang hasil L3 berdasarkan md5 file.
+5. **`docs/n8n-guide-phase4.md` §9–§11**: cara memasang perubahan yang sama di n8n. Bandingkan setiap bagian dengan draft JSON-nya.
+6. **`docs/llm-usage-and-cost.md`**: dari mana biaya per review berasal, dan mana yang terukur atau hanya perkiraan.
+
+### Titik rawan bug
+
+- **Kode error dari Gemini punya arti berbeda-beda:**
+  - **429**: kuota habis atau permintaan terlalu besar untuk batas token per menit.
+  - **403**: API key ditolak (project belum mengaktifkan API, atau key dibatasi).
+  - **404**: model tidak tersedia.
+  - **400**: permintaan tidak valid, misalnya PDF terlalu besar.
+
+  Hanya 429 dan 503 yang layak di-retry. n8n membuang detail error dari Gemini, jadi nama kuota yang habis tidak terlihat.
+- **Satu laporan tahunan sekitar 245 ribu token.** Permintaan sebesar itu bisa melewati batas token per menit paket gratis walaupun kuota hariannya masih ada. Tes dengan pesan pendek tidak membuktikan PDF-nya akan lolos.
+- **Kuota dihitung per project Google Cloud, bukan per API key.** Membandingkan hasil dua key dari project berbeda tidak menjawab apa-apa.
+- **Node HTTP baru di n8n defaultnya GET.** Node yang dibuat dengan copy-paste mewarisi pengaturan node asalnya. Selalu cek method setelah membuat node.
+- **Dropdown model di n8n menampilkan semua model**, termasuk yang tidak bisa dipakai akunmu. Model yang muncul di daftar belum tentu bisa dipanggil.
+- **Template literal di JavaScript menelan backslash:** `\(` di dalam backtick menjadi `(`. Untuk regex di dalam template, pakai `String.raw`.
+- **Keputusan "Akhiri kemitraan" bersifat final:** ticker berstatus `terminated` tidak bisa di-review lagi (422). Hati-hati memilihnya saat tes.
+- **Status yang kubaca bisa sudah basi.** Cek ulang status batch tepat sebelum menyimpulkan sesuatu belum selesai.
+
+### Kelemahan (untuk dipelajari, tidak diperbaiki sekarang)
+
+- **Tanpa login:** halaman keputusan menyimpan `decided_by` = `DIGEST_RECIPIENT`. Siapa pun yang membuka link itu di mesin yang sama bisa memutuskan.
+- **Pemakaian ulang hasil L3 tidak memandang model.** Hasil dari model yang lebih lemah (Flash-Lite) akan dipakai ulang oleh model yang lebih kuat, kecuali md5-nya dibersihkan manual (D4.25).
+- **Pesan flag diterjemahkan dengan mencocokkan kalimat bahasa Inggris.** Kalau kalimat di pipeline diubah, terjemahannya diam-diam kembali ke bahasa Inggris.
+- **Biaya OpenAI masih perkiraan** (D3.32), dan harga di `.env` belum dicocokkan dengan harga resmi.
+- **PDF besar (> 20 MB) ditolak Gemini.** Belum ada pemilihan halaman (ada di backlog).
+- **Email dan dashboard hanya bisa dibuka di localhost** (D4.11).

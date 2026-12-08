@@ -28,7 +28,8 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 logger = logging.getLogger("counterparty_risk_api")
 
 import companies  # noqa: E402
-from api_models import BatchDetail, BatchSummary, CompanyDetail, ReviewItemReport, WatchlistRow  # noqa: E402
+from api_models import (  # noqa: E402
+    BatchCreated, BatchDetail, BatchSummary, CompanyDetail, ReviewItemReport, WatchlistRow)
 import db  # noqa: E402
 import insights  # noqa: E402
 import mcp_server  # noqa: E402
@@ -39,8 +40,10 @@ from pipeline import runner  # noqa: E402
 from schemas import (  # noqa: E402
     AssessmentOut,
     BatchStatusIn,
+    DashboardDecisionsIn,
     DecisionsIn,
     DocumentAnalysisOut,
+    DocumentReuseIn,
     ErrorResponse,
     ExecutionFailedIn,
     FailureIn,
@@ -234,7 +237,7 @@ def company(ticker: str) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 # Workflow 2: reviews
 # ---------------------------------------------------------------------------
-@app.post("/reviews", status_code=201, responses=ERROR_RESPONSES, tags=["Reviews"])
+@app.post("/reviews", status_code=201, response_model=BatchCreated, responses=ERROR_RESPONSES, tags=["Reviews"])
 def create_review(request: ReviewCreateIn) -> dict[str, Any]:
     """Create one batch and hand it to n8n. 409 when a ticker is already in an unfinished batch; when n8n is
     unreachable the batch stays queued and the response carries a warning (D2.2)."""
@@ -265,6 +268,13 @@ def post_document_analysis(review_id: uuid.UUID, body: DocumentAnalysisOut) -> d
     return reviews.store_document_analysis(review_id, body)
 
 
+@app.post("/reviews/items/{review_id}/document-analysis/reuse", responses=ERROR_RESPONSES, tags=["Reviews (n8n)"],
+          dependencies=N8N)
+def post_document_reuse(review_id: uuid.UUID, body: DocumentReuseIn) -> dict[str, Any]:
+    """Reuse the stored L3 result when the same PDF was analysed before (D4.22); `reused` false otherwise."""
+    return reviews.reuse_document_analysis(review_id, body)
+
+
 @app.post("/reviews/items/{review_id}/assessment", responses=ERROR_RESPONSES, tags=["Reviews (n8n)"],
           dependencies=N8N)
 def post_assessment(review_id: uuid.UUID, body: AssessmentOut) -> dict[str, Any]:
@@ -289,6 +299,13 @@ def dispatch_review(batch_id: uuid.UUID) -> dict[str, Any]:
     return reviews.redispatch(batch_id)
 
 
+@app.post("/reviews/{batch_id}/cancel", responses=ERROR_RESPONSES, tags=["Reviews"])
+def cancel_review(batch_id: uuid.UUID) -> dict[str, Any]:
+    """Dashboard: stop a batch that is still processing (D4.20). Stops the WF-C execution through the n8n API,
+    then sets the batch and its unfinished items to `cancelled`. 409 when the batch already finished."""
+    return reviews.cancel_batch(batch_id)
+
+
 @app.post("/reviews/{batch_id}/status", responses=ERROR_RESPONSES, tags=["Reviews (n8n)"], dependencies=N8N)
 def post_status(batch_id: uuid.UUID, body: BatchStatusIn) -> dict[str, Any]:
     return reviews.set_status(batch_id, body)
@@ -305,6 +322,12 @@ def post_email_sent(batch_id: uuid.UUID) -> dict[str, Any]:
 def post_execution_failed(execution_id: str, body: Optional[ExecutionFailedIn] = None) -> dict[str, Any]:
     """WF-D: the WF-C execution failed; marks its batch failed while still processing (D3.11)."""
     return reviews.fail_execution(execution_id, body or ExecutionFailedIn())
+
+
+@app.post("/reviews/{batch_id}/decide", responses=ERROR_RESPONSES, tags=["Reviews"])
+def decide_review(batch_id: uuid.UUID, body: DashboardDecisionsIn) -> dict[str, Any]:
+    """Dashboard decision page (D4.19): same rules as `/decisions`; `decided_by` is `DIGEST_RECIPIENT`."""
+    return reviews.record_decisions(batch_id, DecisionsIn(decisions=body.decisions))
 
 
 @app.post("/reviews/{batch_id}/decisions", responses=ERROR_RESPONSES, tags=["Reviews (n8n)"], dependencies=N8N)

@@ -1,4 +1,4 @@
-"""Response models for the GET endpoints the dashboard reads (D4.9).
+"""Response models for the endpoints the dashboard reads (D4.9), plus the POST /reviews result.
 
 They document the existing JSON in the OpenAPI schema so the dashboard can generate its TypeScript types; they do
 not change it. Conventions that keep the JSON identical to the untyped responses:
@@ -12,15 +12,15 @@ from decimal import Decimal
 from typing import Any, Literal, Optional
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from schemas import EvaluationPurpose, FinalDecision, ModuleCode, ReviewType, RiskLevel, TriggerReason
 
 Band = Literal["healthy", "needs_attention", "weak"]
 AltmanZone = Literal["safe", "grey", "distress"]
 WatchlistStatus = Literal["candidate", "active_partner", "terminated"]
-BatchStatus = Literal["queued", "collecting_evidence", "running", "awaiting_decision", "decided", "failed"]
-ItemStatus = Literal["pending", "running", "completed", "failed"]
+BatchStatus = Literal["queued", "collecting_evidence", "running", "awaiting_decision", "decided", "failed", "cancelled"]
+ItemStatus = Literal["pending", "running", "completed", "failed", "cancelled"]
 EventStatus = Literal["open", "in_review", "closed"]
 
 
@@ -87,6 +87,8 @@ class WatchlistRow(WatchlistEntry):
     open_event_count: int
     suggested_modules: Optional[list[ModuleCode]] = None
     suggestion_reason: Optional[str] = None
+    last_decision: Optional[FinalDecision] = None
+    last_decision_at: Optional[datetime] = None
 
 
 # ---------------------------------------------------------------------------
@@ -257,6 +259,25 @@ class BatchSummary(BatchBase):
     failed: int
     decided: int
     tickers: list[str]
+
+
+class CreatedItem(BaseModel):
+    review_id: UUID
+    ticker: str
+    review_type: ReviewType
+    modules: list[ModuleCode]
+    suggested_modules: Optional[list[ModuleCode]] = None
+    trigger_reason: TriggerReason
+    status: ItemStatus
+
+
+class BatchCreated(BaseModel):
+    """POST /reviews: the new batch; `dispatched` is false (with a warning) when n8n was not reachable (D2.2)."""
+    batch_id: UUID
+    status: BatchStatus
+    items: list[CreatedItem]
+    dispatched: bool
+    warning: Optional[str] = None
 
 
 class BatchItem(BaseModel):
@@ -475,6 +496,10 @@ class ReviewItemReport(BaseModel):
     decided_by: Optional[str] = None
     decided_at: Optional[datetime] = None
     gold_snapshot: Optional[dict[str, Any]] = None
+    document_analysis_error: Optional[str] = None
+    document_analysis_reused_from: Optional[UUID] = None
+    gold: Optional[ReportGold] = Field(
+        None, description="L1 numbers from the stored gold snapshot, shown even when the synthesis did not run (D4.21).")
     llm_usage: Optional[LlmUsage] = None
     error_message: Optional[str] = None
     created_at: datetime

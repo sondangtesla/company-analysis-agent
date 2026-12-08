@@ -1,5 +1,518 @@
 {
+  "active": true,
+  "connections": {
+    "When called by WF-C": {
+      "main": [
+        [
+          {
+            "node": "Has review_id?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get_review_context": {
+      "main": [
+        [
+          {
+            "node": "get_module_results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Input error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get_module_results": {
+      "main": [
+        [
+          {
+            "node": "Context",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Input error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Context": {
+      "main": [
+        [
+          {
+            "node": "Location type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Location type": {
+      "main": [
+        [
+          {
+            "node": "Return no report",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Newest PDF in folder",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "File metadata",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Input error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Newest PDF in folder": {
+      "main": [
+        [
+          {
+            "node": "PDF found?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Input error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PDF found?": {
+      "main": [
+        [
+          {
+            "node": "Report file",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Input error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "File metadata": {
+      "main": [
+        [
+          {
+            "node": "Report file",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Input error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report file": {
+      "main": [
+        [
+          {
+            "node": "Has checksum?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create notebook": {
+      "main": [
+        [
+          {
+            "node": "Notebook link",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notebook link": {
+      "main": [
+        [
+          {
+            "node": "Download PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download PDF": {
+      "main": [
+        [
+          {
+            "node": "Upload PDF to notebook",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "First attempt",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Input error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "First attempt": {
+      "main": [
+        [
+          {
+            "node": "Build prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build prompt": {
+      "main": [
+        [
+          {
+            "node": "Analyze report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze report": {
+      "main": [
+        [
+          {
+            "node": "Read output",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Transient Gemini error?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read output": {
+      "main": [
+        [
+          {
+            "node": "Build body",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build body": {
+      "main": [
+        [
+          {
+            "node": "POST document-analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST document-analysis": {
+      "main": [
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Result": {
+      "main": [
+        [
+          {
+            "node": "Notebook created?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Attempts left?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Validation failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notebook created?": {
+      "main": [
+        [
+          {
+            "node": "Add findings to notebook",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return stored",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add findings to notebook": {
+      "main": [
+        [
+          {
+            "node": "Return stored",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attempts left?": {
+      "main": [
+        [
+          {
+            "node": "Next attempt",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Validation failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Next attempt": {
+      "main": [
+        [
+          {
+            "node": "Build prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validation failed": {
+      "main": [
+        [
+          {
+            "node": "POST failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini error": {
+      "main": [
+        [
+          {
+            "node": "POST failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Input error": {
+      "main": [
+        [
+          {
+            "node": "POST failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST failure": {
+      "main": [
+        [
+          {
+            "node": "Return failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has review_id?": {
+      "main": [
+        [
+          {
+            "node": "get_review_context",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "no review_id",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transient Gemini error?": {
+      "main": [
+        [
+          {
+            "node": "Wait 60 s",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gemini error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 60 s": {
+      "main": [
+        [
+          {
+            "node": "Next Gemini round",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Next Gemini round": {
+      "main": [
+        [
+          {
+            "node": "Build prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has checksum?": {
+      "main": [
+        [
+          {
+            "node": "Reuse stored analysis",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create notebook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reuse stored analysis": {
+      "main": [
+        [
+          {
+            "node": "Reused?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reused?": {
+      "main": [
+        [
+          {
+            "node": "Return reused",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create notebook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "id": "urE4nt0szc4EB01V",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
   "name": "C2 Document analysis",
+  "nodeGroups": [],
   "nodes": [
     {
       "parameters": {
@@ -50,8 +563,8 @@
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "typeVersion": 1.1,
       "position": [
-        0,
-        480
+        -256,
+        704
       ]
     },
     {
@@ -312,7 +825,7 @@
             },
             {
               "name": "fields",
-              "value": "files(id,name,modifiedTime)"
+              "value": "files(id,name,modifiedTime,md5Checksum)"
             },
             {
               "name": "supportsAllDrives",
@@ -352,7 +865,7 @@
           "parameters": [
             {
               "name": "fields",
-              "value": "id,name,mimeType"
+              "value": "id,name,mimeType,md5Checksum"
             },
             {
               "name": "supportsAllDrives",
@@ -408,7 +921,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1440,
+        1488,
         384
       ]
     },
@@ -427,6 +940,12 @@
               "name": "file_name",
               "value": "={{ $json.files ? $json.files[0].name : $json.name }}",
               "type": "string"
+            },
+            {
+              "id": "90a8c63f-d67c-433e-a7c5-440b18f86302",
+              "name": "file_md5",
+              "value": "={{ $json.files ? ($json.files[0].md5Checksum ?? '') : ($json.md5Checksum ?? '') }}",
+              "type": "string"
             }
           ]
         },
@@ -437,7 +956,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        1680,
+        1728,
         480
       ]
     },
@@ -468,8 +987,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1920,
-        480
+        3328,
+        496
       ],
       "credentials": {
         "oAuth2Api": {
@@ -510,8 +1029,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        2160,
-        480
+        3568,
+        496
       ]
     },
     {
@@ -529,8 +1048,8 @@
       "type": "n8n-nodes-base.googleDrive",
       "typeVersion": 3,
       "position": [
-        2400,
-        480
+        3808,
+        496
       ],
       "credentials": {
         "googleDriveOAuth2Api": {
@@ -584,8 +1103,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2640,
-        256
+        4048,
+        272
       ],
       "credentials": {
         "oAuth2Api": {
@@ -626,8 +1145,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        2640,
-        480
+        4048,
+        496
       ]
     },
     {
@@ -656,8 +1175,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        2880,
-        480
+        4288,
+        496
       ]
     },
     {
@@ -665,9 +1184,9 @@
         "resource": "document",
         "modelId": {
           "__rl": true,
-          "value": "models/gemini-3.5-flash",
+          "value": "models/gemini-3.5-flash-lite",
           "mode": "list",
-          "cachedResultName": "Gemini 3.5 Flash"
+          "cachedResultName": "Gemini 3.5 Flash Lite"
         },
         "text": "={{ $json.prompt }}",
         "inputType": "binary",
@@ -681,8 +1200,8 @@
       "type": "@n8n/n8n-nodes-langchain.googleGemini",
       "typeVersion": 1.2,
       "position": [
-        3120,
-        480
+        4512,
+        448
       ],
       "retryOnFail": true,
       "maxTries": 5,
@@ -714,8 +1233,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        3360,
-        416
+        4768,
+        432
       ]
     },
     {
@@ -725,7 +1244,7 @@
             {
               "id": "2b32d26c-6be1-4d47-89f9-33bc7fd019dd",
               "name": "body",
-              "value": "={{ $json.output_text.startsWith('{') ? '{' + JSON.stringify({ report_file_name: $('Report file').first().json.file_name, notebook_url: $('Notebook link').first().json.notebook_url, llm_usage: [{ step: 'document_analysis', provider: 'gemini', model: $('Analyze report').item.json.modelVersion ?? null, input_tokens: $('Analyze report').item.json.usageMetadata?.promptTokenCount ?? 0, output_tokens: ($('Analyze report').item.json.usageMetadata?.candidatesTokenCount ?? 0) + ($('Analyze report').item.json.usageMetadata?.thoughtsTokenCount ?? 0) }] }).slice(1, -1) + ',' + $json.output_text.slice(1) : $json.output_text }}",
+              "value": "={{ $json.output_text.startsWith('{') ? '{' + JSON.stringify({ report_file_name: $('Report file').first().json.file_name, report_file_md5: $('Report file').first().json.file_md5 || null, notebook_url: $('Notebook link').first().json.notebook_url, llm_usage: [{ step: 'document_analysis', provider: 'gemini', model: $('Analyze report').item.json.modelVersion ?? null, input_tokens: $('Analyze report').item.json.usageMetadata?.promptTokenCount ?? 0, output_tokens: ($('Analyze report').item.json.usageMetadata?.candidatesTokenCount ?? 0) + ($('Analyze report').item.json.usageMetadata?.thoughtsTokenCount ?? 0) }] }).slice(1, -1) + ',' + $json.output_text.slice(1) : $json.output_text }}",
               "type": "string"
             }
           ]
@@ -738,8 +1257,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        3600,
-        416
+        5008,
+        432
       ]
     },
     {
@@ -767,8 +1286,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        3840,
-        416
+        5248,
+        432
       ],
       "credentials": {
         "httpHeaderAuth": {
@@ -842,8 +1361,8 @@
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
       "position": [
-        4080,
-        416
+        5488,
+        432
       ]
     },
     {
@@ -876,8 +1395,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        4320,
-        240
+        5728,
+        256
       ]
     },
     {
@@ -907,8 +1426,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        4560,
-        160
+        5968,
+        176
       ],
       "credentials": {
         "oAuth2Api": {
@@ -973,8 +1492,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        4800,
-        240
+        6208,
+        256
       ]
     },
     {
@@ -1007,8 +1526,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        4320,
-        448
+        5728,
+        464
       ]
     },
     {
@@ -1042,8 +1561,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        4560,
-        368
+        6032,
+        384
       ]
     },
     {
@@ -1071,8 +1590,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        4560,
-        576
+        5968,
+        592
       ]
     },
     {
@@ -1082,7 +1601,7 @@
             {
               "id": "30f82bed-34b4-4fa6-9b25-4bd9da3246e9",
               "name": "error_message",
-              "value": "={{ ('Gemini error: ' + ($json.error?.message ?? JSON.stringify($json.error ?? $json))).slice(0, 3500) }}",
+              "value": "={{ ('Gemini error: ' + ($json.error?.message ?? JSON.stringify($json.error ?? $json)) + ' (Gemini round ' + ($('Build prompt').item.json.gemini_round ?? 1) + ' of 3)').slice(0, 3500) }}",
               "type": "string"
             },
             {
@@ -1100,8 +1619,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        3360,
-        688
+        5120,
+        928
       ]
     },
     {
@@ -1129,8 +1648,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        1920,
-        848
+        3328,
+        864
       ]
     },
     {
@@ -1156,8 +1675,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        4800,
-        768
+        6208,
+        784
       ],
       "credentials": {
         "httpHeaderAuth": {
@@ -1203,415 +1722,301 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        5040,
-        768
+        6448,
+        784
       ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "ab569bb7-95c7-4423-8d90-09316546e862",
+              "leftValue": "={{ $json.review_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": "=",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -16,
+        704
+      ],
+      "id": "f13ed76f-b68b-451c-acca-2d4aff7ec7e4",
+      "name": "Has review_id?"
+    },
+    {
+      "parameters": {
+        "errorMessage": "No review_id received from WF-C"
+      },
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        320,
+        848
+      ],
+      "id": "f01503ec-1e70-4b4f-a340-126ab64e6d1e",
+      "name": "no review_id"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "2742096e-493f-4bcb-897f-bb9e1dcb032e",
+              "leftValue": "={{ String($json.error?.message ?? $json.error ?? '') + ' ' + String($json.error?.description ?? '') }}",
+              "rightValue": "=service unavailable|overloaded|not able to process|connection|timed out|timeout|ECONNRESET|socket hang up|too many requests|429|503|500",
+              "operator": {
+                "type": "string",
+                "operation": "regex"
+              }
+            },
+            {
+              "id": "10b56fda-bab4-4859-a50d-742280926593",
+              "leftValue": "={{ $('Build prompt').item.json.gemini_round ?? 1 }}",
+              "rightValue": 3,
+              "operator": {
+                "type": "number",
+                "operation": "lt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {
+          "ignoreCase": true
+        }
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        4752,
+        656
+      ],
+      "id": "71555cf6-dc63-4604-82fb-26c2744cde13",
+      "name": "Transient Gemini error?"
+    },
+    {
+      "parameters": {
+        "amount": 60
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.2,
+      "position": [
+        5120,
+        640
+      ],
+      "id": "531bd75b-4c7b-4baa-9566-944d77311730",
+      "name": "Wait 60 s",
+      "webhookId": "9c40d68f-125f-4cfc-ac66-a045fea9ca77"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "3b37abd1-cf77-4365-9f54-73ccc087694f",
+              "name": "attempt",
+              "value": "={{ $('Build prompt').item.json.attempt }}",
+              "type": "number"
+            },
+            {
+              "id": "31550118-2945-4c4e-b65c-69157cc637f3",
+              "name": "validation_errors",
+              "value": "={{ $('Build prompt').item.json.validation_errors }}",
+              "type": "string"
+            },
+            {
+              "id": "6690e0fe-0799-420c-a3e2-49ca79228c62",
+              "name": "previous_output",
+              "value": "={{ $('Build prompt').item.json.previous_output }}",
+              "type": "string"
+            },
+            {
+              "id": "6a05fa94-0dbd-467b-a0ad-43ee385acc5e",
+              "name": "gemini_round",
+              "value": "={{ ($('Build prompt').item.json.gemini_round ?? 1) + 1 }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        5328,
+        640
+      ],
+      "id": "a7fbf617-e411-4de1-8595-cab1a0859df7",
+      "name": "Next Gemini round"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "a188bb57-9ecd-4db0-aea2-b039c7d55bf9",
+              "leftValue": "={{ $json.file_md5 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2176,
+        640
+      ],
+      "id": "24ecd02d-cb85-4bca-96f5-bace77cb2c46",
+      "name": "Has checksum?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL }}/reviews/items/{{ $('When called by WF-C').first().json.review_id }}/document-analysis/reuse",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ report_file_md5: $('Report file').first().json.file_md5, report_file_name: $('Report file').first().json.file_name }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2400,
+        512
+      ],
+      "id": "98b2aac4-83ee-49bf-96d7-aaf3a69d6df3",
+      "name": "Reuse stored analysis",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "iEyhtKjY6jUwamgR",
+          "name": "FastAPI secret"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "a0bbc8d4-f561-4be7-a1fd-1048f5f8784c",
+              "leftValue": "={{ $json.reused }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2624,
+        512
+      ],
+      "id": "44236fb5-0c89-4f06-a011-de7e039ac0f3",
+      "name": "Reused?"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "9e6dd253-6799-475c-9ec9-5f043be0099d",
+              "name": "status",
+              "value": "reused",
+              "type": "string"
+            },
+            {
+              "id": "2ea6d6db-4a0d-42bc-a8d4-592ab477fc1e",
+              "name": "review_id",
+              "value": "={{ $('When called by WF-C').first().json.review_id }}",
+              "type": "string"
+            },
+            {
+              "id": "1155f5b4-8de3-4f07-9ea1-159e328c2ec6",
+              "name": "reused_from",
+              "value": "={{ $json.reused_from }}",
+              "type": "string"
+            },
+            {
+              "id": "c108eb19-307d-42dc-b9c5-ebcbabc8eeb2",
+              "name": "report_file_name",
+              "value": "={{ $('Report file').first().json.file_name }}",
+              "type": "string"
+            },
+            {
+              "id": "705b77e3-fdb6-4906-b419-50cffda4ee71",
+              "name": "notebook_url",
+              "value": "={{ $json.notebook_url }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2848,
+        416
+      ],
+      "id": "0f22269c-c0cd-472a-a912-3a5c7b012f5f",
+      "name": "Return reused"
     }
   ],
   "pinData": {},
-  "connections": {
-    "When called by WF-C": {
-      "main": [
-        [
-          {
-            "node": "get_review_context",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "get_review_context": {
-      "main": [
-        [
-          {
-            "node": "get_module_results",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Input error",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "get_module_results": {
-      "main": [
-        [
-          {
-            "node": "Context",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Input error",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Context": {
-      "main": [
-        [
-          {
-            "node": "Location type",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Location type": {
-      "main": [
-        [
-          {
-            "node": "Return no report",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Newest PDF in folder",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "File metadata",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Input error",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Newest PDF in folder": {
-      "main": [
-        [
-          {
-            "node": "PDF found?",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Input error",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "PDF found?": {
-      "main": [
-        [
-          {
-            "node": "Report file",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Input error",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "File metadata": {
-      "main": [
-        [
-          {
-            "node": "Report file",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Input error",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Report file": {
-      "main": [
-        [
-          {
-            "node": "Create notebook",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Create notebook": {
-      "main": [
-        [
-          {
-            "node": "Notebook link",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Notebook link": {
-      "main": [
-        [
-          {
-            "node": "Download PDF",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Download PDF": {
-      "main": [
-        [
-          {
-            "node": "Upload PDF to notebook",
-            "type": "main",
-            "index": 0
-          },
-          {
-            "node": "First attempt",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Input error",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "First attempt": {
-      "main": [
-        [
-          {
-            "node": "Build prompt",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Build prompt": {
-      "main": [
-        [
-          {
-            "node": "Analyze report",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Analyze report": {
-      "main": [
-        [
-          {
-            "node": "Read output",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Gemini error",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Read output": {
-      "main": [
-        [
-          {
-            "node": "Build body",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Build body": {
-      "main": [
-        [
-          {
-            "node": "POST document-analysis",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "POST document-analysis": {
-      "main": [
-        [
-          {
-            "node": "Result",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Result": {
-      "main": [
-        [
-          {
-            "node": "Notebook created?",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Attempts left?",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Validation failed",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Notebook created?": {
-      "main": [
-        [
-          {
-            "node": "Add findings to notebook",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Return stored",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Add findings to notebook": {
-      "main": [
-        [
-          {
-            "node": "Return stored",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Attempts left?": {
-      "main": [
-        [
-          {
-            "node": "Next attempt",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Validation failed",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Next attempt": {
-      "main": [
-        [
-          {
-            "node": "Build prompt",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Validation failed": {
-      "main": [
-        [
-          {
-            "node": "POST failure",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Gemini error": {
-      "main": [
-        [
-          {
-            "node": "POST failure",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Input error": {
-      "main": [
-        [
-          {
-            "node": "POST failure",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "POST failure": {
-      "main": [
-        [
-          {
-            "node": "Return failed",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    }
-  },
-  "active": true,
   "settings": {
     "executionOrder": "v1",
     "binaryMode": "separate",
@@ -1619,14 +2024,9 @@
     "errorWorkflow": "EGivLPbkGBnCMRg8",
     "timezone": "Asia/Jakarta",
     "callerPolicy": "workflowsFromSameOwner",
-    "availableInMCP": false
+    "availableInMCP": false,
+    "saveExecutionProgress": true
   },
-  "versionId": "568ee4da-c755-4345-ad8f-35dc846e22d3",
-  "meta": {
-    "templateCredsSetupCompleted": true,
-    "instanceId": "5cd5ba21dae178406837e5194e9319cfcb86a9d8ec789c61b5fa701b166a4ced"
-  },
-  "nodeGroups": [],
-  "id": "urE4nt0szc4EB01V",
-  "tags": []
+  "tags": [],
+  "versionId": "1d634714-1a35-447b-a963-99a95e9cb1a9"
 }

@@ -201,3 +201,60 @@ Mismatch worth noting: WIKA's risk aspect scores 100 and its price aspect 68.9, 
 - Run the acceptance batch with AKRA, GOTO and WIKA, and force one validation error to observe the retry path (criteria 2 and 3).
 - A sub-workflow called without a `review_id` cannot report its failure, so the batch stays `running` until the D3.8 timeout closes it (seen once; the mapping fix removed the cause).
 - Gemini prices in `.env` (D3.34).
+
+## Phase 4: Dashboard, 2026-12-07 to 2026-12-08
+
+### Done
+
+- **Decisions:** D4.1–D4.14 approved 2026-12-07, D4.15–D4.26 approved during the phase (`implementation/fase4.md` §6). `SPEC.md` changed after approval each time: §1/§2 (decision page), §5 (cancel, empty sub-workflow result, L3 failure as a diligence gap, reuse of the stored L3 result), §5.7 (HTML digest and decision page), §7 (new `review.items` columns), §8 (new endpoints), §9 (Docker, `N8N_API_KEY`), intake (deleting a sheet row).
+- **Dashboard (`frontend/`, Next.js 16, Tailwind 4, shadcn):**
+  - Pages: watchlist with filters and review start (`/`), company (`/companies/{ticker}`, charts, flags, review history), batches (`/batches`, `/batches/{batch_id}` with 10 s polling, cancel button, decision link), report (`/reports/{review_id}`), decision page (`/batches/{batch_id}/decide`).
+  - API types generated from the live OpenAPI schema (`npm run gen:api`); Pydantic response models on the dashboard GET endpoints (D4.9).
+  - Visual redesign "decision slip" (D4.18): one type family (Instrument Sans with the width axis), risk colour as a left rule plus a text label, the same system in dashboard, email and decision page; dark mode follows the OS.
+  - Risk flags shown in Indonesian (D4.26).
+  - Runs as Docker service `dashboard` (production standalone build, D4.16).
+- **Backend:**
+  - Endpoints: `POST /reviews/{batch_id}/decide` (decision page, no secret), `POST /reviews/{batch_id}/cancel` (stops the WF-C execution through the n8n public API, D4.20), `POST /reviews/items/{review_id}/document-analysis/reuse` (D4.22).
+  - Digest rendered as a full HTML email with a button to the decision page (D4.19); WF-C sends it with Gmail *Send* and ends (no 7-day wait).
+  - A C2 failure keeps the item alive as an L3 diligence gap (D4.21); the report API returns the L1 numbers from the stored snapshot.
+  - Migrations 007 (`cancelled` status), 008 (`document_analysis_error`), 009 (`report_file_md5`, `document_analysis_reused_from`), applied to the test branch and Neon main.
+  - `remove_ticker.py` for a ticker deleted from the sheet (D4.23); BBCA removed.
+- **n8n (drafted by the assistant, applied by the author, checked against the live exports):** guards for a missing `review_id` in C1–C3 (D4.12); Gemini retry loop for transient errors and 429 in C2 (D4.15); WF-D skips the alert for a cancelled execution (D4.20); Gmail *Send* with the HTML digest (D4.19); `C2 failed?` → C3 (D4.21); checksum lookup and reuse branch in C2 (D4.22); empty-result guards in WF-C (D4.24). Live C1, C2, C3, WF-C and WF-D exported to `n8n/workflows/` on 2026-12-08.
+- **Docs:** `docs/n8n-guide-phase4.md` (§1–§11), `docs/llm-usage-and-cost.md`, interim `README.md` (full README in Phase 5).
+- **Tests:** 186 unit tests pass (4 skipped); 28 integration tests pass on the Neon test branch (new: L3 failure as a gap, other failures still fail the item, reuse of the stored L3 result, no insight copies).
+
+### Author checks (2026-12-07/08)
+
+| Check | Result |
+|---|---|
+| Acceptance batch from the dashboard (`ed665457`: AKRA, GOTO, WIKA) | Started from page 1; AKRA and GOTO hit transient Gemini errors in C2, which led to D4.15 |
+| Forced validation error in C1 (batch `a0e5fea6`) | 422 → attempt 2 → `stored` observed; prompt restored (Phase 3 criterion 3 now met) |
+| Cancel (batch `75342639`) | n8n execution stopped, batch and item `cancelled`, no alert email |
+| HTML digest and decision page (batch `ba01a13f`: GOTO, WIKA) | Email received; both decisions saved from the decision page; batch `decided` |
+| L3 failure as a gap (batches `ba01a13f`, `b9551d92`, `f3976c0d`) | Items completed with a recommendation and the gap "Annual report analysis failed: …" (403, 429 and 400 from Gemini) |
+| L3 reuse (AKRA batches `3b308dec` then `57c7ab75`) | First run analysed the PDF (245,152 input tokens); second run ended at `Return reused` with no notebook and no Gemini call |
+| Live workflows against the drafts | C2, C3, WF-C checked node by node after each guide section; two HTTP nodes left on GET and one missing field were found and fixed |
+
+### Acceptance criteria (`implementation/fase4.md` §7)
+
+| # | Status |
+|---|---|
+| 1 Build, lint, generated API types | Met: `npm run lint` clean, production build passes in the Docker image, `tsc` clean, types regenerated after the last API change |
+| 2 Four pages with real data | Met: watchlist, company, batches and report pages (and the decision page) answer with backend data |
+| 3 Review from page 1, progress on page 3 | Met: batch `ed665457` started from the dashboard; later batches followed to `decided` |
+| 4 Digest link opens the matching report | Met: the AKRA digest links to `/reports/8bc2a12a…`, the review of that batch |
+
+### Deviations and interpretations
+
+1. **Gemini model.** `gemini-2.5-flash` was tried for the quota (D4.17) and answered 404; back to `gemini-3.5-flash`. For the part 5 tests C2 runs `gemini-3.5-flash-lite` (D4.25): one annual report (about 245k input tokens) does not fit the free tier of `gemini-3.5-flash`. Billing is needed before the demo; when C2 goes back to 3.5 Flash, the checksums of the Flash-Lite results are cleared so they are not reused.
+2. **Digest form replaced** by the HTML email and the decision page (D4.19): n8n's send-and-wait form could not carry the design and kept an execution waiting for 7 days. `decided_by` is `DIGEST_RECIPIENT` (no login).
+3. **README:** an interim README replaces the prototype README; the full one is Phase 5 work (fase5.md).
+4. **OpenAI cost** is estimated, not measured (D3.32); see `docs/llm-usage-and-cost.md`.
+
+### Open items for Phase 5
+
+- Enable Gemini billing, switch C2 back to `gemini-3.5-flash`, clear the Flash-Lite checksums (D4.25 reminder in `STATUS.md`) and export C2 again.
+- WIKA's PDF in Drive is 27.1 MB and was rejected (400); put a smaller file in its folder before the demo.
+- GOTO is `terminated` after a test decision; set it back in the intake sheet if it is needed for the demo.
+- Check the `*_PRICE_*` values in `.env` against the providers' current price lists.
+- Backlog: L3 page selection (`STATUS.md`).

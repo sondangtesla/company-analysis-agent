@@ -29,7 +29,7 @@ import relationship
 import security
 from db import Jsonb, jsonable
 from pipeline.gold_ratios import ALIASES
-from schemas import (RECOMMENDATIONS, AssessmentOut, BatchStatusIn, DecisionsIn, DocumentAnalysisOut,
+from schemas import (RECOMMENDATIONS, AssessmentOut, BatchStatusIn, DecisionsIn, DocumentAnalysisOut, DocumentReuseIn,
                      ExecutionFailedIn, FailureIn, LlmUsageIn, ReviewItemIn, WebResearchOut, normalize_url)
 from watchlist import normalize_symbol
 
@@ -64,6 +64,10 @@ class Conflict(ReviewError):
 
 class Invalid(ReviewError):
     status_code = 422
+
+
+class Upstream(ReviewError):
+    status_code = 502
 
 
 def report_url(review_id) -> str:
@@ -204,7 +208,7 @@ def create_batch(items: list[ReviewItemIn]) -> dict[str, Any]:
         busy = [r["ticker"] for r in conn.execute(
             """select distinct i.ticker from review.items i join review.batches b using (batch_id)
                where i.ticker = any(%s) and b.status = any(%s) and i.final_decision is null
-                 and i.status <> 'failed' order by 1""", (symbols, list(UNFINISHED_BATCH)))]
+                 and i.status not in ('failed', 'cancelled') order by 1""", (symbols, list(UNFINISHED_BATCH)))]
         if busy:
             raise Conflict(f"Already in an unfinished batch: {', '.join(busy)}", tickers=busy)
 
@@ -343,7 +347,8 @@ def get_item(review_id: UUID) -> dict[str, Any]:
                where review_id = %s order by detected_at""", (review_id,)).fetchall()
     assessment = relationship.latest_and_previous(item["ticker"]) if item["review_type"] == "partner" else None
     item.pop("batch_status", None)
-    return {**item, "report_url": report_url(review_id), "articles": articles, "insights": stored_insights,
+    gold = (item.get("report") or {}).get("gold") or gold_numbers(item.get("gold_snapshot"))
+    return {**item, "gold": gold, "report_url": report_url(review_id), "articles": articles, "insights": stored_insights,
             "events": events, "relationship_assessment": assessment}
 
 
@@ -400,7 +405,7 @@ def set_status(batch_id: UUID, body: BatchStatusIn) -> dict[str, Any]:
             _fail_batch(conn, batch_id, body.error_message or "Reported failed by n8n", body.n8n_execution_id)
             return {"batch_id": batch_id, "status": "failed", "changed": True}
         if current not in STATUS_ORDER:
-            if current in ("decided", "failed"):
+            if current in ("decided", "failed", "cancelled"):
                 raise Conflict(f"Batch {batch_id} is {current}")
             return {"batch_id": batch_id, "status": current, "changed": False}
         if STATUS_ORDER[body.status] < STATUS_ORDER[current]:
@@ -424,6 +429,50 @@ def fail_execution(execution_id: str, body: ExecutionFailedIn) -> dict[str, Any]
             return {"batch_id": batch["batch_id"], "status": batch["status"], "changed": False}
         _fail_batch(conn, batch["batch_id"], body.error_message or f"n8n execution {execution_id} failed")
     return {"batch_id": batch["batch_id"], "status": "failed", "changed": True}
+
+
+CANCEL_MESSAGE = "Cancelled from the dashboard"
+
+
+def _stop_execution(execution_id: str) -> str:
+    """D4.20: stop the WF-C execution through the n8n public API; its sub-workflows stop with it.
+    Returns `stopped` or `not_running` (finished or unknown to n8n); raises Upstream when n8n cannot be asked."""
+    if not config.N8N_API_KEY:
+        raise Upstream("N8N_API_KEY is not configured, so the n8n execution cannot be stopped")
+    try:
+        response = httpx.post(f"{config.N8N_API_BASE_URL}/executions/{execution_id}/stop",
+                              headers={"X-N8N-API-KEY": config.N8N_API_KEY}, timeout=config.N8N_WEBHOOK_TIMEOUT)
+    except httpx.HTTPError as exc:
+        raise Upstream(f"n8n could not be reached to stop execution {execution_id}: {exc}") from exc
+    if response.status_code in (404, 409):
+        return "not_running"
+    if response.status_code >= 400:
+        raise Upstream(f"n8n answered {response.status_code} when stopping execution {execution_id}: "
+                       f"{response.text[:300]}")
+    return "stopped"
+
+
+def cancel_batch(batch_id: UUID) -> dict[str, Any]:
+    """D4.20: stop a batch that is still processing. The n8n execution is stopped first, so a batch is only
+    marked `cancelled` when n8n has stopped (or was not running it); unfinished items are cancelled with it,
+    finished items keep their results, and the events of undecided items go back to `open`."""
+    with db.transaction() as conn:
+        batch = conn.execute("select status, n8n_execution_id from review.batches where batch_id = %s for update",
+                             (batch_id,)).fetchone()
+        if batch is None:
+            raise NotFound(f"Batch {batch_id} not found")
+        if batch["status"] not in RUNNING_BATCH:
+            raise Conflict(f"Batch {batch_id} is {batch['status']}; only a batch that is still processing "
+                           f"can be cancelled")
+        execution = batch["n8n_execution_id"]
+        n8n = _stop_execution(execution) if execution else "not_started"
+        conn.execute("update review.batches set status = 'cancelled', error_message = %s where batch_id = %s",
+                     (CANCEL_MESSAGE, batch_id))
+        conn.execute("""update review.items set status = 'cancelled', error_message = %s, completed_at = now()
+                        where batch_id = %s and status in ('pending', 'running')""", (CANCEL_MESSAGE, batch_id))
+        _reopen_events(conn, batch_id)
+    logger.info("Batch %s cancelled (n8n execution %s: %s)", batch_id, execution, n8n)
+    return {"batch_id": batch_id, "status": "cancelled", "n8n_execution_id": execution, "n8n": n8n}
 
 
 def mark_email_sent(batch_id: UUID) -> dict[str, Any]:
@@ -566,16 +615,18 @@ def store_document_analysis(review_id: UUID, out: DocumentAnalysisOut) -> dict[s
         item = _item(conn, review_id, for_update=True)
         _check_writable(item, "L3")
         figures = _yfinance_figures(conn, ticker, out.fiscal_year)
-        payload = out.model_dump(mode="json", exclude={"llm_usage", "notebook_url", "report_file_name"})
+        payload = out.model_dump(mode="json", exclude={"llm_usage", "notebook_url", "report_file_name",
+                                                         "report_file_md5"})
         for check in payload["figure_checks"]:
             check.update(figure_comparison(check["report_value"], figures[check["metric"]]))
         rows = [{"finding": f.finding, "why_it_matters": f.why_it_matters, "page_number": f.page_number,
                  "source_url": None} for _, f in found]
         stored = insights.store(conn, review_id, ticker, "L3", rows, vectors)
         conn.execute(
-            """update review.items set document_analysis = %s, notebook_url = %s, report_file_name = %s,
-                   status = 'running', llm_usage = %s where review_id = %s""",
-            (Jsonb(payload), out.notebook_url, out.report_file_name,
+            """update review.items set document_analysis = %s, document_analysis_error = null, notebook_url = %s, report_file_name = %s,
+                   report_file_md5 = %s, document_analysis_reused_from = null, status = 'running', llm_usage = %s
+               where review_id = %s""",
+            (Jsonb(payload), out.notebook_url, out.report_file_name, out.report_file_md5,
              Jsonb(merge_usage(item["llm_usage"], usage)), review_id))
     return jsonable({"review_id": review_id, "status": "stored", "insights_stored": stored,
                      "figure_checks": payload["figure_checks"]})
@@ -584,6 +635,30 @@ def store_document_analysis(review_id: UUID, out: DocumentAnalysisOut) -> dict[s
 # ---------------------------------------------------------------------------
 # Final assessment and failure (SPEC §5.6)
 # ---------------------------------------------------------------------------
+def reuse_document_analysis(review_id: UUID, body: DocumentReuseIn) -> dict[str, Any]:
+    """D4.22: copy the stored L3 result of an earlier review of the same ticker and the same PDF (md5)."""
+    with db.transaction() as conn:
+        item = _item(conn, review_id, for_update=True)
+        _check_writable(item, "L3")
+        source = conn.execute(
+            """select review_id, document_analysis, notebook_url, report_file_name, document_analysis_reused_from
+               from review.items
+               where ticker = %s and report_file_md5 = %s and document_analysis is not null and review_id <> %s
+               order by created_at desc limit 1""",
+            (item["ticker"], body.report_file_md5, review_id)).fetchone()
+        if source is None:
+            return {"review_id": str(review_id), "reused": False}
+        origin = source["document_analysis_reused_from"] or source["review_id"]
+        conn.execute(
+            """update review.items set document_analysis = %s, document_analysis_error = null, notebook_url = %s,
+                   report_file_name = %s, report_file_md5 = %s, document_analysis_reused_from = %s,
+                   status = 'running' where review_id = %s""",
+            (Jsonb(source["document_analysis"]), source["notebook_url"],
+             body.report_file_name or source["report_file_name"], body.report_file_md5, origin, review_id))
+    return jsonable({"review_id": review_id, "reused": True, "reused_from": origin,
+                     "notebook_url": source["notebook_url"]})
+
+
 def store_assessment(review_id: UUID, out: AssessmentOut) -> dict[str, Any]:
     with db.transaction() as conn:
         item = _item(conn, review_id, for_update=True)
@@ -604,9 +679,12 @@ def store_assessment(review_id: UUID, out: AssessmentOut) -> dict[str, Any]:
         if "L2" in item["modules"] and item["web_research"] is None:
             raise Conflict("L2 was selected but no web-research output is stored yet")
         if "L3" in item["modules"] and item["document_analysis"] is None:
-            if item["report_location"]:
+            if item["document_analysis_error"]:
+                gaps.append(f"Annual report analysis failed: {item['document_analysis_error']}")
+            elif item["report_location"]:
                 raise Conflict("L3 was selected but no document-analysis output is stored yet")
-            gaps.append("No annual report location in the intake sheet; L3 document analysis was not possible.")
+            else:
+                gaps.append("No annual report location in the intake sheet; L3 document analysis was not possible.")
 
         snapshot = item["gold_snapshot"]
         if snapshot is None:
@@ -626,6 +704,9 @@ def store_assessment(review_id: UUID, out: AssessmentOut) -> dict[str, Any]:
                      "batch_status": batch_status, "report_url": report_url(review_id)})
 
 
+L3_STEP = "document_analysis"
+
+
 def store_failure(review_id: UUID, body: FailureIn) -> dict[str, Any]:
     with db.transaction() as conn:
         item = _item(conn, review_id, for_update=True)
@@ -633,6 +714,13 @@ def store_failure(review_id: UUID, body: FailureIn) -> dict[str, Any]:
         message = f"[{body.step}] {body.error_message}" if body.step else body.error_message
         if body.attempts is not None:
             message += f" (after {body.attempts} attempts)"
+        if body.step == L3_STEP and "L3" in item["modules"]:
+            # D4.21: an L3 failure is a diligence gap, not a failed review; the synthesis still runs.
+            conn.execute("""update review.items set document_analysis_error = %s, llm_usage = %s
+                            where review_id = %s""",
+                         (message, Jsonb(merge_usage(item["llm_usage"], _entries(body.llm_usage))), review_id))
+            return jsonable({"review_id": review_id, "status": item["status"], "batch_id": item["batch_id"],
+                             "batch_status": item["batch_status"], "continue_without_l3": True})
         conn.execute("""update review.items set status = 'failed', error_message = %s, completed_at = now(),
                             llm_usage = %s where review_id = %s""",
                      (message, Jsonb(merge_usage(item["llm_usage"], _entries(body.llm_usage))), review_id))
@@ -675,6 +763,7 @@ def module_results(review_id: UUID) -> dict[str, Any]:
         "document_analysis": item["document_analysis"], "notebook_url": item["notebook_url"],
         "report_file_name": item["report_file_name"],
         "report_location_missing": "L3" in item["modules"] and not item["report_location"],
+        "document_analysis_error": item["document_analysis_error"],
     })
 
 

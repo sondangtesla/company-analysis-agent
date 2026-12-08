@@ -22,7 +22,7 @@ Principles:
 | Role | Responsibility |
 |---|---|
 | Analyst | Monitors the dashboard, selects tickers + analysis modules, starts reviews (human-in-the-loop #1) |
-| Decision maker | Receives the digest email and records decisions in the decision form (human-in-the-loop #2) |
+| Decision maker | Receives the digest email and records decisions on the dashboard decision page (human-in-the-loop #2) |
 
 ## 3. Architecture
 
@@ -30,7 +30,7 @@ Principles:
 |---|---|
 | Neon Postgres + pgvector | Single data store; schemas `ops`, `bronze`, `silver`, `gold`, `rag`, `review`; pgvector stores review insights |
 | FastAPI + Python (Docker) | Data pipeline, calculations, quantitative score, change detection, news storage + event study, MCP server, validation of every AI output, insight embeddings, REST API |
-| n8n (Docker) | Daily schedule, Google Sheets intake, review orchestration: web-research agent (OpenAI + Tavily through the HTTP Request tool), document analysis (Gemini), Gemini Notebook creation, synthesis agent (OpenAI + MCP), digest email, decision form, error alerts |
+| n8n (Docker) | Daily schedule, Google Sheets intake, review orchestration: web-research agent (OpenAI + Tavily through the HTTP Request tool), document analysis (Gemini), Gemini Notebook creation, synthesis agent (OpenAI + MCP), digest email, error alerts |
 | Gemini API / Gemini Notebook API | L3 PDF analysis / notebook link for manual follow-up |
 | Next.js | Analyst dashboard |
 | Google Sheets | Only intake channel (one or many tickers) |
@@ -63,6 +63,7 @@ WORKFLOW 2: RISK REVIEW (analyst-triggered)
 ### 4.1 Intake (Google Sheets)
 - User columns: `ticker`, `company_name`, `relationship_status` (`candidate` | `active_partner`), `evaluation_purpose` (`Strategic Partnership` | `Minority Investment` | `Joint Venture`), `deal_value` (IDR, optional), `report_location` (Drive file or folder link; newest PDF in a folder is used; optional), `analysis_modules` (optional override, comma-separated, e.g. `L1,L3`).
 - Columns written back by n8n: `intake_status` (`added` | `updated` | `invalid_ticker` | `error`), `intake_message`, `processed_at`.
+- Deleting a row from the sheet does not delete the ticker from the database; `python -m remove_ticker <TICKER> --apply` removes a ticker without review history together with its market and financial data.
 - n8n sends all unprocessed rows in one `POST /watchlist` call and writes the per-row result back.
 - The seed partners are loaded from the same sheet. `ops.watchlist` is the source of truth.
 - Second tab `relationship_assessment` (active partners only): `ticker`, `period` (`YYYYQn`), `payment_timeliness` (1–5), `delivery_quality` (1–5), `incident_count`, `previous_conditions_met` (`yes` | `partial` | `no` | `n/a`), `notes`, `assessor`; written back: `intake_status` (`added` | `error`), `intake_message`, `processed_at`. Rows are posted to `POST /relationship-assessments` and stored append-only (the newest row per ticker wins). The assessment is kept out of the 0–100 score. Template: `n8n/templates/relationship_assessment_template.csv`.
@@ -133,6 +134,8 @@ The thresholds of the first three signals were set from measured IDX distributio
 - `terminated` tickers cannot be reviewed.
 - `review_type` = `candidate` or `partner` from `relationship_status`. A ticker already in an unfinished batch is rejected (409). `POST /reviews` creates the batch (`queued`), moves the ticker's open events to `in_review` and calls the n8n webhook with `batch_id`; if n8n is unreachable the batch stays `queued` with `error_message` and can be re-sent with `POST /reviews/{batch_id}/dispatch`.
 - Timeout: a batch still in `collecting_evidence` / `running` 60 minutes (`REVIEW_TIMEOUT_MINUTES`) after n8n's first status report is marked `failed`; checked when batches are read or created and when a pipeline run starts. When the WF-C execution fails, WF-D calls `POST /reviews/executions/{execution_id}/failed`.
+- Cancel: a batch still in `queued` / `collecting_evidence` / `running` can be cancelled from the dashboard (`POST /reviews/{batch_id}/cancel`). FastAPI stops the WF-C execution through the n8n public API (`N8N_API_KEY`; the sub-workflows stop with it), then sets the batch and its unfinished items to `cancelled`; stored results stay and the tickers can be reviewed again at once. WF-D sends no alert for a cancelled execution.
+- Empty sub-workflow result: if C1, C2 or C3 ends without returning a result, WF-C does not stop. An empty C1 or C3 result fails the item with "returned no result"; an empty C2 result is handled as an L3 failure (the item continues to the synthesis with a diligence gap).
 
 ### 5.2 Analysis modules (checkboxes, any combination, at least one)
 | Module | What runs | Output |
@@ -152,6 +155,8 @@ Gold numbers are always passed as context, even when L1 is not selected.
 - n8n resolves `report_location` (file, or newest PDF in a folder), downloads the PDF from Drive, sends it to Gemini with the L3 prompt, and posts the result to `POST /reviews/items/{review_id}/document-analysis`.
 - Before the analysis n8n creates a Gemini Notebook (official Gemini Notebook API, OAuth) and uploads the PDF; `notebook_url` is sent with `POST document-analysis`, and after it is accepted the validated findings are added as one Markdown source. Any notebook failure leaves the review running without the link.
 - If `report_location` is empty, the review records the missing report as a diligence gap.
+- If the L3 document analysis fails after its retries, the item is not failed: the error is stored in `document_analysis_error`, the synthesis still runs, and the report records "Annual report analysis failed: …" as a diligence gap. The report page always shows the L1 numbers from the stored gold snapshot, even when no verdict was written.
+- Before the analysis n8n reads the Drive `md5Checksum` of the chosen PDF. If the same ticker already has a stored analysis of a PDF with the same checksum, that result (and its notebook link) is copied to the review through `POST /reviews/items/{review_id}/document-analysis/reuse`; no notebook is created and Gemini is not called. A new or replaced PDF is analysed as usual and its checksum stored.
 - Page citations from Gemini are not machine-verified (known weakness, checked in the evaluation).
 
 ### 5.5 Synthesis and prompt requirements
@@ -173,9 +178,10 @@ Gold numbers are always passed as context, even when L1 is not selected.
 
 ### 5.7 Digest email and decisions
 - One email per batch to `DIGEST_RECIPIENT`: **Needs decision** (sorted HIGH → LOW), then **No material change (FYI)**; one row per ticker (risk badge, total score + band, recommendation, headline, key changes); a link per ticker to its dashboard report page; a footer noting that the analysis is automated and supports, not replaces, the decision. Text in Bahasa Indonesia.
-- n8n decision form (Gmail send-and-wait; the email carries a text summary because the node escapes HTML, and the form page shows the HTML digest): one dropdown per ticker pre-filled with the AI recommendation, "approve all as recommended", and optional notes.
-- n8n calls `POST /reviews/{batch_id}/email-sent` right before sending the digest (`email_sent_at`). The decision form waits up to 7 days; afterwards the batch stays `awaiting_decision` and decisions can then be sent through `POST /reviews/{batch_id}/decisions` (Swagger).
-- `POST /reviews/{batch_id}/decisions` stores the decisions. Decisions may be partial; the batch becomes `decided` when every item has one. Watchlist status: `PROCEED*` → `active_partner`; `DO_NOT_PROCEED` and `CONTINUE*` → unchanged; `TERMINATE` → `terminated`. `last_reviewed_at` is set at decision time and `next_quarterly_review_at` = decision + 90 days for active partners. The linked events are `closed`. `decided_by` = the form responder's email, else `DIGEST_RECIPIENT`. Report links use `DASHBOARD_BASE_URL/reports/{review_id}`. No notification emails; decisions appear on the dashboard.
+- The email is a complete HTML document rendered by FastAPI (`digest_html`, D4.18): one slip per ticker (ticker code, risk colour and label, AI recommendation, headline, key changes, conditions, report link), a risk tape of the batch and a button to the dashboard decision page `DASHBOARD_BASE_URL/batches/{batch_id}/decide`. n8n sends it with Gmail *Send* (HTML) and WF-C ends.
+- Decision page (dashboard): one slip per ticker with the decision options as choices, the AI recommendation pre-selected, one optional note for all decisions. It saves through `POST /reviews/{batch_id}/decide` (no shared secret, like `POST /reviews`). Decisions can be taken as long as the batch is `awaiting_decision`; `POST /reviews/{batch_id}/decisions` (n8n secret) stays for Swagger.
+- n8n calls `POST /reviews/{batch_id}/email-sent` right before sending the digest (`email_sent_at`).
+- `POST /reviews/{batch_id}/decisions` stores the decisions. Decisions may be partial; the batch becomes `decided` when every item has one. Watchlist status: `PROCEED*` → `active_partner`; `DO_NOT_PROCEED` and `CONTINUE*` → unchanged; `TERMINATE` → `terminated`. `last_reviewed_at` is set at decision time and `next_quarterly_review_at` = decision + 90 days for active partners. The linked events are `closed`. `decided_by` = `DIGEST_RECIPIENT` (the dashboard has no login). Report links use `DASHBOARD_BASE_URL/reports/{review_id}`. No notification emails; decisions appear on the dashboard.
 
 ### 5.8 MCP tools
 Served by FastAPI at `/mcp` (streamable HTTP), consumed by the synthesis agent through the n8n MCP Client Tool:
@@ -245,8 +251,9 @@ review.batches             batch_id PK, created_at, status, ticker_count, email_
 review.items               review_id PK, batch_id FK, ticker, review_type, modules text[],
                            suggested_modules text[], trigger_reason, status, report jsonb,
                            web_research jsonb, document_analysis jsonb, notebook_url, report_file_name,
+                           report_file_md5, document_analysis_reused_from,
                            ai_risk_level, ai_recommendation, final_decision, decision_notes, decided_by,
-                           decided_at, gold_snapshot jsonb, llm_usage jsonb
+                           decided_at, gold_snapshot jsonb, document_analysis_error, llm_usage jsonb
 review.evidence            id PK, review_id FK, article_id FK (articles used by L2)
 ```
 
@@ -264,12 +271,15 @@ review.evidence            id PK, review_id FK, article_id FK (articles used by 
 | `GET /reviews` | List batches |
 | `GET /reviews/{batch_id}` | Batch status, items; digest payload + HTML once every item is completed or failed (batch → `awaiting_decision`) |
 | `POST /reviews/{batch_id}/dispatch` | Re-send a `queued` batch to the n8n webhook |
+| `POST /reviews/{batch_id}/decide` | Dashboard decision page: same rules as `/decisions`, `decided_by` = `DIGEST_RECIPIENT` |
+| `POST /reviews/{batch_id}/cancel` | Cancel a batch that is still processing: stop the n8n execution, batch and unfinished items → `cancelled` (409 once finished) |
 | `POST /reviews/{batch_id}/status` | n8n reports `collecting_evidence` / `running` / `failed` |
 | `GET /reviews/items/{review_id}` | Full report for the dashboard report page |
 | `POST /reviews/items/{review_id}/web-research` | L2 output; store articles; event study; 422 on validation errors |
 | `POST /reviews/items/{review_id}/document-analysis` | L3 output + `notebook_url`; 422 on validation errors |
+| `POST /reviews/items/{review_id}/document-analysis/reuse` | Copy the stored L3 result of an earlier review of the same ticker and PDF checksum; `reused` true/false |
 | `POST /reviews/items/{review_id}/assessment` | Final verdict; 200 stored, 422 validation errors |
-| `POST /reviews/items/{review_id}/failure` | Mark an item failed after retries |
+| `POST /reviews/items/{review_id}/failure` | Mark an item failed after retries; for `step = document_analysis` store the L3 error and keep the item running |
 | `POST /reviews/{batch_id}/email-sent` | n8n reports that the digest is being sent (`email_sent_at`) |
 | `POST /reviews/executions/{execution_id}/failed` | WF-D: the WF-C execution failed; fail its batch while still processing |
 | `POST /reviews/{batch_id}/decisions` | Record decisions from the n8n form |
@@ -285,13 +295,13 @@ review.evidence            id PK, review_id FK, article_id FK (articles used by 
 - Market and language configuration: `MARKET_SUFFIX=.JK`, `MARKET_BENCHMARK=^JKSE`, `MARKET_CALENDAR=XIDX`, `MARKET_CURRENCY=IDR`, `OUTPUT_LANGUAGE=id`, `SEED_FILE`.
 - CORS: `CORS_ORIGINS=http://localhost:3000` (the dashboard origin).
 - n8n-called write endpoints and `/mcp` require the `X-Webhook-Secret` header (`WEBHOOK_SHARED_SECRET`); FastAPI sends it on the webhook call.
-- Secrets only in `.env` (`DATABASE_URL`, `OPENAI_API_KEY` for the FastAPI embeddings, `DIGEST_RECIPIENT`, `WEBHOOK_SHARED_SECRET`, `N8N_REVIEW_WEBHOOK_URL`, ...); API keys for OpenAI (agents), Gemini and Tavily and the Gemini Notebook OAuth live as n8n credentials.
+- Secrets only in `.env` (`DATABASE_URL`, `OPENAI_API_KEY` for the FastAPI embeddings, `DIGEST_RECIPIENT`, `WEBHOOK_SHARED_SECRET`, `N8N_REVIEW_WEBHOOK_URL`, `N8N_API_KEY`, ...); API keys for OpenAI (agents), Gemini and Tavily and the Gemini Notebook OAuth live as n8n credentials.
 - LLM cost in `llm_usage` from env prices: `LLM_PRICE_INPUT_PER_1M`, `LLM_PRICE_OUTPUT_PER_1M`, `GEMINI_PRICE_INPUT_PER_1M`, `GEMINI_PRICE_OUTPUT_PER_1M`, `EMBEDDING_PRICE_PER_1M`.
 
 ## 10. Scope
 - **MVP / capstone version (before 2026-12-16):** IDX market, everything in sections 4–9, a seed of 10 partners (TLKM, ASII, ICBP, KLBF, ANTM, UNVR, SMGR, AMRT, JSMR, EXCL) plus 3 case-study candidates added through the sheet during the demo (AKRA, WIKA, GOTO).
 - **After the bootcamp:** US-market version (configuration + seed), quarterly review schedule.
-- **Demo:** local only: `docker compose up` starts n8n (:5678) and the FastAPI `api` service (:8000); Next.js runs with `npm run dev` (:3000); email, form and report links use `localhost`, so the digest email is opened on the demo machine.
+- **Demo:** local only: `docker compose up -d` starts n8n (:5678), the FastAPI `api` service (:8000) and the Next.js `dashboard` service (:3000, production build; rebuild with `docker compose up -d --build dashboard`); email, decision-page and report links use `localhost`, so the digest email is opened on the demo machine.
 
 ## 11. Repository Structure
 ```text

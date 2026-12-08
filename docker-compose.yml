@@ -2,6 +2,7 @@
 # Start:  docker compose up -d
 # n8n UI: http://localhost:5678
 # API:    http://localhost:8000/docs  (from inside n8n: http://api:8000)
+# Dashboard: http://localhost:3000  (rebuild after a frontend change: docker compose up -d --build dashboard)
 # Migrations: docker compose run --rm api python -m migrate
 # Tests:      docker compose run --rm api pytest
 
@@ -55,6 +56,22 @@ services:
     volumes:
       - ./backend:/app
     command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+
+  dashboard:
+    build:
+      context: ./frontend
+      args:
+        # Called by the browser, so the host address of the API (not http://api:8000).
+        - NEXT_PUBLIC_API_BASE_URL=${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8000}
+        - NEXT_PUBLIC_UI_LANGUAGE=${NEXT_PUBLIC_UI_LANGUAGE:-id}
+    container_name: dashboard_capstone
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - TZ=Asia/Jakarta
+    depends_on:
+      - api
 
 volumes:
   n8n_capstone_data:

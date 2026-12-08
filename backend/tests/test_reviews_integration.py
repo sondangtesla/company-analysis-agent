@@ -367,7 +367,7 @@ def test_full_review_flow(api):
     assert batch["status"] == "awaiting_decision" and batch["digest_recipient"] == "analyst@example.com"
     assert [r["ticker"] for r in batch["digest"]["needs_decision"]] == ["EXCL.JK", "AKRA.JK"]
     assert batch["digest"]["failed"][0]["ticker"] == "WIKA.JK"
-    assert "Perlu keputusan (2)" in batch["digest_html"] and "Gagal diproses (1)" in batch["digest_html"]
+    assert "Perlu keputusan" in batch["digest_html"] and "Tidak dapat diproses" in batch["digest_html"]
 
     # decisions: invalid ones, then partial, then complete
     url = f"/reviews/{batch_id}/decisions"
@@ -426,6 +426,64 @@ def test_l3_without_report_location_is_a_diligence_gap(api):
     report = api.get(f"/reviews/items/{item['review_id']}").json()["report"]
     assert "No annual report location" in report["diligence_gaps"][0]
     assert reviews.module_results(item["review_id"])["report_location_missing"] is True
+
+
+def test_failed_l3_keeps_the_item_running_as_a_diligence_gap(api):
+    add("WIKA", status="candidate", report="https://drive.example.com/wika-ar-2025.pdf")
+    _, items = create(api, [{"ticker": "WIKA", "modules": ["L1", "L3"]}])
+    item = items["WIKA.JK"]
+    response = api.post(f"/reviews/items/{item['review_id']}/failure", headers=H,
+                        json={"error_message": "Gemini error: too many requests", "step": "document_analysis",
+                              "attempts": 3})
+    assert response.status_code == 200, response.text
+    assert response.json()["continue_without_l3"] is True
+    results = reviews.module_results(item["review_id"])
+    assert "too many requests" in results["document_analysis_error"]
+    response = api.post(f"/reviews/items/{item['review_id']}/assessment", headers=H,
+                        json=assessment_payload(item, "PROCEED", risk="MEDIUM"))
+    assert response.status_code == 200, response.text
+    detail = api.get(f"/reviews/items/{item['review_id']}").json()
+    assert detail["status"] == "completed"
+    assert detail["report"]["diligence_gaps"][0].startswith("Annual report analysis failed:")
+
+
+def test_other_step_failure_still_fails_the_item(api):
+    add("WIKA", status="candidate", report="https://drive.example.com/wika-ar-2025.pdf")
+    _, items = create(api, [{"ticker": "WIKA", "modules": ["L1", "L3"]}])
+    item = items["WIKA.JK"]
+    api.post(f"/reviews/items/{item['review_id']}/failure", headers=H,
+             json={"error_message": "boom", "step": "synthesis"})
+    assert api.get(f"/reviews/items/{item['review_id']}").json()["status"] == "failed"
+
+
+def test_same_pdf_reuses_the_stored_l3_result(api):
+    add("WIKA", status="candidate", report="https://drive.example.com/wika-ar-2025.pdf")
+    body, items = create(api, [{"ticker": "WIKA", "modules": ["L1", "L3"]}])
+    first = items["WIKA.JK"]["review_id"]
+    url = f"/reviews/items/{first}/document-analysis"
+    none = api.post(f"{url}/reuse", headers=H, json={"report_file_md5": "aaa"})
+    assert none.status_code == 200 and none.json()["reused"] is False
+    assert api.post(url, headers=H, json={**document_payload(), "report_file_md5": "aaa"}).status_code == 200
+    item = items["WIKA.JK"]
+    api.post(f"/reviews/items/{first}/assessment", headers=H, json=assessment_payload(item, "PROCEED", risk="LOW"))
+    api.post(f"/reviews/{body['batch_id']}/decisions", headers=H,
+             json={"decisions": [{"ticker": "WIKA", "final_decision": "PROCEED"}]})
+
+    _, items = create(api, [{"ticker": "WIKA", "modules": ["L1", "L3"]}])
+    second = items["WIKA.JK"]["review_id"]
+    other = api.post(f"/reviews/items/{second}/document-analysis/reuse", headers=H, json={"report_file_md5": "bbb"})
+    assert other.json()["reused"] is False
+    same = api.post(f"/reviews/items/{second}/document-analysis/reuse", headers=H,
+                    json={"report_file_md5": "aaa", "report_file_name": "WIKA_AR_2025.pdf"})
+    assert same.status_code == 200, same.text
+    assert same.json()["reused"] is True and same.json()["reused_from"] == first
+    detail = api.get(f"/reviews/items/{second}").json()
+    assert detail["document_analysis"]["fiscal_year"] == 2025
+    assert detail["document_analysis_reused_from"] == first
+    assert detail["notebook_url"] == "https://notebooklm.google.com/notebook/abc"
+    with db.connection() as conn:
+        copies = conn.execute("select count(*) as n from rag.insights where review_id = %s", (second,)).fetchone()
+    assert copies["n"] == 0
 
 
 # ---------------------------------------------------------------------------

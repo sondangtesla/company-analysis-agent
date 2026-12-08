@@ -1,5 +1,52 @@
 {
+  "active": true,
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "From WF-C?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Cancelled?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "From WF-C?": {
+      "main": [
+        [
+          {
+            "node": "Fail WF-C batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cancelled?": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Send alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "id": "EGivLPbkGBnCMRg8",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
   "name": "WF-D Errors",
+  "nodeGroups": [],
   "nodes": [
     {
       "parameters": {},
@@ -118,49 +165,48 @@
           "name": "Gmail account"
         }
       }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "21b31d31-72ef-44d6-aa86-faa354e54135",
+              "leftValue": "={{ String($json.execution?.error?.description ?? '') + ' ' + String($json.execution?.error?.message ?? '') }}",
+              "rightValue": "cancelled manually",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {
+          "ignoreCase": true
+        }
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        496,
+        320
+      ],
+      "id": "da5b9462-6b9d-49a2-bd85-8b4661100fb2",
+      "name": "Cancelled?"
     }
   ],
   "pinData": {},
-  "connections": {
-    "Error Trigger": {
-      "main": [
-        [
-          {
-            "node": "From WF-C?",
-            "type": "main",
-            "index": 0
-          },
-          {
-            "node": "Send alert",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "From WF-C?": {
-      "main": [
-        [
-          {
-            "node": "Fail WF-C batch",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    }
-  },
-  "active": true,
   "settings": {
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "3aeb2a10-9061-4996-bf4b-92e5853e1847",
-  "meta": {
-    "templateCredsSetupCompleted": true,
-    "instanceId": "5cd5ba21dae178406837e5194e9319cfcb86a9d8ec789c61b5fa701b166a4ced"
-  },
-  "nodeGroups": [],
-  "id": "EGivLPbkGBnCMRg8",
-  "tags": []
+  "tags": [],
+  "versionId": "c16047b3-9221-4ff3-9ecb-28a8c3399f2c"
 }

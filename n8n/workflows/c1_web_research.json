@@ -1,560 +1,11 @@
 {
-  "name": "C1 Web research",
-  "nodes": [
-    {
-      "parameters": {
-        "content": "## C1 Web research (sub-workflow of WF-C)\n1. OpenAI Chat Model: credential `OpenAI` (model gpt-6.1-sol, D3.2 deviation; no temperature).\n2. tavily_search: Header Auth credential `Tavily` (Name `Authorization`, Value `Bearer tvly-...`).\n3. POST web-research and POST failure: Header Auth `FastAPI secret`.\n4. Settings > Error Workflow = WF-D Errors. Save (no publish needed for a sub-workflow).\n\nMax 3 attempts (D3.13); 422 errors go back to the agent. After 3 failed attempts, a non-422 answer or an agent error the item is reported as failed (D3.14) and C1 returns status `failed`.",
-        "height": 320,
-        "width": 420
-      },
-      "id": "741624c5-2aad-4e9f-9bc8-df3ef5399b8c",
-      "name": "Setup notes",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        0,
-        0
-      ]
-    },
-    {
-      "parameters": {
-        "workflowInputs": {
-          "values": [
-            {
-              "name": "review_id"
-            },
-            {
-              "name": "ticker"
-            },
-            {
-              "name": "company_name"
-            },
-            {
-              "name": "review_type"
-            },
-            {
-              "name": "evaluation_purpose"
-            },
-            {
-              "name": "deal_value",
-              "type": "any"
-            },
-            {
-              "name": "trigger_reason"
-            }
-          ]
-        }
-      },
-      "id": "41d5962c-aa97-4c46-aa21-2613f6e19499",
-      "name": "When called by WF-C",
-      "type": "n8n-nodes-base.executeWorkflowTrigger",
-      "typeVersion": 1.1,
-      "position": [
-        0,
-        384
-      ]
-    },
-    {
-      "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "id": "ebe3e07e-f736-47a3-8f88-2930a1997cee",
-              "name": "attempt",
-              "value": "=1",
-              "type": "number"
-            },
-            {
-              "id": "8c8b1d52-0dbc-4573-9751-93a9722e7c3b",
-              "name": "validation_errors",
-              "value": "",
-              "type": "string"
-            },
-            {
-              "id": "cc688a5d-571b-4434-a641-6dc08186f00f",
-              "name": "previous_output",
-              "value": "",
-              "type": "string"
-            }
-          ]
-        },
-        "options": {}
-      },
-      "id": "879c8a04-903d-4739-b1f6-37b2e91bab19",
-      "name": "First attempt",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        240,
-        384
-      ]
-    },
-    {
-      "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "id": "cfa7c004-ec8a-4cb8-954c-64ceaab79b49",
-              "name": "prompt",
-              "value": "={{ `Company: ${$('When called by WF-C').first().json.company_name} (${$('When called by WF-C').first().json.ticker})\\nReview type: ${$('When called by WF-C').first().json.review_type} (candidate = potential partner or investment; partner = existing partner)\\nEvaluation purpose: ${$('When called by WF-C').first().json.evaluation_purpose}\\nDeal value (IDR): ${$('When called by WF-C').first().json.deal_value ?? 'not set'}\\nTrigger: ${$('When called by WF-C').first().json.trigger_reason}\\nToday: ${$now.setZone('Asia/Jakarta').toISODate()}\\n\\nResearch the news of the last 60 days about this company and return the JSON object.` + ($json.attempt > 1 ? `\\n\\nYour previous output was rejected by the validator. Fix ONLY what the errors describe, keep everything that was valid, and return the full corrected JSON object (no Markdown).\\n\\nErrors:\\n${$json.validation_errors}\\n\\nPrevious output:\\n${$json.previous_output}` : '') }}",
-              "type": "string"
-            }
-          ]
-        },
-        "includeOtherFields": true,
-        "options": {}
-      },
-      "id": "1f886fef-5b3f-41ee-90f3-f989bded8642",
-      "name": "Build prompt",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        480,
-        384
-      ]
-    },
-    {
-      "parameters": {
-        "promptType": "define",
-        "text": "={{ $json.prompt }}",
-        "options": {
-          "systemMessage": "You are a counterparty-risk research analyst for an Indonesian company that evaluates listed companies on the Indonesia Stock Exchange (IDX) as business partners or investment targets. You research recent news about ONE company and return structured evidence. You never invent facts.\n\nTOOL\n- tavily_search(query): searches news from the last 60 days and returns up to 10 results (url, title, content, published_date, score).\n- Run between 2 and 4 searches. Mix Indonesian and English queries. Use the company's name (without \"PT\" and \"Tbk\"), its ticker without \".JK\" and the main business line. Good topics: financial results, debt / bonds / ratings, legal cases or sanctions, management or ownership changes, major projects or contracts, payment problems, strikes or accidents, regulator actions.\n- Do not search for share-price tips or forum posts.\n\nRELEVANCE (do this for EVERY result you keep)\n- relevance (0 to 1) = how sure you are that the article is about THIS company, not about a company with a similar name, a subsidiary of another group, or the sector in general.\n  1.0 the article is mainly about the company; 0.7 the company is one of the main subjects; 0.4 only mentioned in passing; 0.1 a different company or unrelated.\n- relevance_reason: one short sentence in Bahasa Indonesia.\n- Keep irrelevant results in \"articles\" with their low score (they document the check), but never use them for insights. Only articles with relevance >= 0.5 can support an insight.\n\nINSIGHTS\n- 3 to 10 insights. Each one: a concrete finding from ONE article, why it matters for the relationship with this company (as partner or investment, calibrated by evaluation purpose and deal value), the article URL exactly as in \"articles\", and the publication date when known.\n- Prefer material facts (numbers, dates, named parties, decisions) over opinions. Do not repeat the same fact twice.\n- Never state share-price reactions: the price-news correlation is computed later from the event study.\n\nDATES\n- published_at: convert the tool's published_date to ISO 8601. Use \"YYYY-MM-DD\" when only the day is known, or a full timestamp with offset (e.g. \"2026-11-18T17:00:00+07:00\") when the time is known. If no date is given, leave published_at out. Never guess a date.\n\nOUTPUT\n- Write every text field in Bahasa Indonesia (sources may be Indonesian or English). Keep titles as published.\n- Return ONLY one JSON object, no Markdown, no comments, exactly these fields:\n{\n  \"articles\": [ { \"url\": str, \"title\": str, \"source\": str|null, \"published_at\": str|null, \"content\": str|null (max ~500 chars summary of the article), \"relevance\": number, \"relevance_reason\": str, \"query\": str (the query that found it) } ],\n  \"insights\": [ { \"finding\": str, \"why_it_matters\": str, \"source_url\": str, \"published_at\": str|null } ],\n  \"main_themes\": [ str ] (1 to 5 short themes),\n  \"overall_tone\": str (one line: positif / netral / negatif / campuran, with a short reason)\n}\n- No other fields. Each URL appears once in \"articles\".",
-          "maxIterations": 10
-        }
-      },
-      "id": "ef2b7c28-6bbc-4c28-ac77-d076a5c4d418",
-      "name": "Web research agent",
-      "type": "@n8n/n8n-nodes-langchain.agent",
-      "typeVersion": 3.1,
-      "position": [
-        720,
-        384
-      ],
-      "retryOnFail": true,
-      "maxTries": 2,
-      "waitBetweenTries": 5000,
-      "onError": "continueErrorOutput"
-    },
-    {
-      "parameters": {
-        "model": {
-          "__rl": true,
-          "value": "gpt-6.1-sol",
-          "mode": "list",
-          "cachedResultName": "gpt-6.1-sol"
-        },
-        "builtInTools": {},
-        "options": {
-          "timeout": 120000,
-          "maxRetries": 2
-        }
-      },
-      "id": "aa7b001d-c963-44f0-9b40-62d972a3f317",
-      "name": "OpenAI Chat Model",
-      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
-      "typeVersion": 1.3,
-      "position": [
-        640,
-        624
-      ],
-      "credentials": {
-        "openAiApi": {
-          "id": "VJp83EUJRZ5KRrv3",
-          "name": "OpenAI account"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "toolDescription": "Search news about the company from the last 60 days. Input: one search query (Indonesian or English). Returns up to 10 results with url, title, content, published_date and score.",
-        "method": "POST",
-        "url": "https://api.tavily.com/search",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpHeaderAuth",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={\n  \"query\": {{ JSON.stringify($fromAI('query', 'Search query in Indonesian or English', 'string')) }},\n  \"topic\": \"news\",\n  \"days\": 60,\n  \"max_results\": 10,\n  \"search_depth\": \"basic\",\n  \"include_answer\": false,\n  \"include_raw_content\": false\n}",
-        "options": {},
-        "optimizeResponse": true,
-        "dataField": "results",
-        "fieldsToInclude": "selected",
-        "fields": "url,title,content,published_date,score"
-      },
-      "id": "98dd51e9-1850-43d4-9da4-1d5ae0f77211",
-      "name": "tavily_search",
-      "type": "n8n-nodes-base.httpRequestTool",
-      "typeVersion": 4.2,
-      "position": [
-        848,
-        624
-      ],
-      "credentials": {
-        "httpHeaderAuth": {
-          "id": "FprWuVnubLrzVzdk",
-          "name": "Tavily"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "={{ $env.FASTAPI_BASE_URL }}/reviews/items/{{ $('When called by WF-C').first().json.review_id }}/web-research",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpHeaderAuth",
-        "sendBody": true,
-        "contentType": "raw",
-        "rawContentType": "application/json",
-        "body": "={{ $json.output }}",
-        "options": {
-          "response": {
-            "response": {
-              "fullResponse": true,
-              "neverError": true
-            }
-          },
-          "timeout": 120000
-        }
-      },
-      "id": "7ad98cdf-5d74-44e8-9155-d0feefae55b5",
-      "name": "POST web-research",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        1008,
-        368
-      ],
-      "credentials": {
-        "httpHeaderAuth": {
-          "id": "iEyhtKjY6jUwamgR",
-          "name": "FastAPI secret"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "rules": {
-          "values": [
-            {
-              "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "leftValue": "",
-                  "typeValidation": "loose",
-                  "version": 2
-                },
-                "conditions": [
-                  {
-                    "id": "693b59ee-d247-48cc-94f2-9ff67cb452c8",
-                    "leftValue": "={{ $json.statusCode }}",
-                    "operator": {
-                      "type": "number",
-                      "operation": "equals"
-                    },
-                    "rightValue": 200
-                  }
-                ],
-                "combinator": "and"
-              },
-              "renameOutput": true,
-              "outputKey": "stored"
-            },
-            {
-              "conditions": {
-                "options": {
-                  "caseSensitive": true,
-                  "leftValue": "",
-                  "typeValidation": "loose",
-                  "version": 2
-                },
-                "conditions": [
-                  {
-                    "id": "db6e9e64-20f1-4406-9367-aa1007044052",
-                    "leftValue": "={{ $json.statusCode }}",
-                    "operator": {
-                      "type": "number",
-                      "operation": "equals"
-                    },
-                    "rightValue": 422
-                  }
-                ],
-                "combinator": "and"
-              },
-              "renameOutput": true,
-              "outputKey": "invalid"
-            }
-          ]
-        },
-        "looseTypeValidation": true,
-        "options": {
-          "fallbackOutput": "extra",
-          "renameFallbackOutput": "other error"
-        }
-      },
-      "id": "a6f435f9-248d-42cf-bb1e-683157630f77",
-      "name": "Result",
-      "type": "n8n-nodes-base.switch",
-      "typeVersion": 3.2,
-      "position": [
-        1248,
-        368
-      ]
-    },
-    {
-      "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "id": "857fdd0c-3a0a-4f25-b35b-3c592ddb77b6",
-              "name": "status",
-              "value": "stored",
-              "type": "string"
-            },
-            {
-              "id": "61e2ace9-ecf0-407a-a9d9-005882bffb76",
-              "name": "review_id",
-              "value": "={{ $('When called by WF-C').first().json.review_id }}",
-              "type": "string"
-            },
-            {
-              "id": "6b6c47ff-354c-4e5e-a005-f80e0af9379f",
-              "name": "attempts",
-              "value": "={{ $('Build prompt').item.json.attempt }}",
-              "type": "number"
-            },
-            {
-              "id": "213363ad-b09e-47b3-9823-d06f2fc1708f",
-              "name": "insights_stored",
-              "value": "={{ $json.body.insights_stored }}",
-              "type": "number"
-            },
-            {
-              "id": "535c9e83-aad0-4d83-900e-2369a53cb0b9",
-              "name": "articles_stored",
-              "value": "={{ $json.body.articles_stored }}",
-              "type": "number"
-            }
-          ]
-        },
-        "options": {}
-      },
-      "id": "6aca76af-3c18-40fc-bf61-ed5a26e62e05",
-      "name": "Return stored",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        1584,
-        48
-      ]
-    },
-    {
-      "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "loose",
-            "version": 2
-          },
-          "conditions": [
-            {
-              "id": "6a890c30-db67-410f-84b7-128476be882e",
-              "leftValue": "={{ $('Build prompt').item.json.attempt }}",
-              "operator": {
-                "type": "number",
-                "operation": "lt"
-              },
-              "rightValue": 3
-            }
-          ],
-          "combinator": "and"
-        },
-        "looseTypeValidation": true,
-        "options": {}
-      },
-      "id": "b5fbe9b2-a2d3-4b8c-bec0-934cd7823e32",
-      "name": "Attempts left?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        1488,
-        368
-      ]
-    },
-    {
-      "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "id": "82277d93-fa69-4400-b78b-b24969321e56",
-              "name": "attempt",
-              "value": "={{ $('Build prompt').item.json.attempt + 1 }}",
-              "type": "number"
-            },
-            {
-              "id": "5e3f020c-fd91-4503-a0ec-5c304a93400a",
-              "name": "validation_errors",
-              "value": "={{ JSON.stringify($json.body.detail ?? $json.body, null, 1) }}",
-              "type": "string"
-            },
-            {
-              "id": "23bf06c8-0e7c-4b8c-9a4e-0ef84d278f0c",
-              "name": "previous_output",
-              "value": "={{ $('Web research agent').item.json.output }}",
-              "type": "string"
-            }
-          ]
-        },
-        "options": {}
-      },
-      "id": "43cb6280-04ee-491a-b633-02e0b0df5022",
-      "name": "Next attempt",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        1728,
-        256
-      ]
-    },
-    {
-      "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "id": "c2edf4b4-ba87-4eda-93cb-3a68bff437a3",
-              "name": "error_message",
-              "value": "={{ ('HTTP ' + $json.statusCode + ': ' + JSON.stringify($json.body.detail ?? $json.body)).slice(0, 3500) }}",
-              "type": "string"
-            },
-            {
-              "id": "f0d4676c-f8aa-4f73-92aa-ee0c43c93948",
-              "name": "attempts",
-              "value": "={{ $('Build prompt').item.json.attempt }}",
-              "type": "number"
-            }
-          ]
-        },
-        "options": {}
-      },
-      "id": "997c8f7e-046a-480b-bc14-f95806b855e8",
-      "name": "Validation failed",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        1728,
-        464
-      ]
-    },
-    {
-      "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "id": "e9720ab0-11ce-40f6-81f2-c745f82a8af7",
-              "name": "error_message",
-              "value": "={{ ('AI Agent error: ' + ($json.error?.message ?? JSON.stringify($json.error ?? $json))).slice(0, 3500) }}",
-              "type": "string"
-            },
-            {
-              "id": "fdc6b906-9bb0-4f93-bae6-7265ef5d79d2",
-              "name": "attempts",
-              "value": "={{ $('Build prompt').item.json.attempt }}",
-              "type": "number"
-            }
-          ]
-        },
-        "options": {}
-      },
-      "id": "e443fa4a-d315-430f-a9f1-170f7d04b5da",
-      "name": "Agent error",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        1008,
-        560
-      ]
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "={{ $env.FASTAPI_BASE_URL }}/reviews/items/{{ $('When called by WF-C').first().json.review_id }}/failure",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpHeaderAuth",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ error_message: $json.error_message, step: 'web_research', attempts: $json.attempts }) }}",
-        "options": {
-          "response": {
-            "response": {
-              "fullResponse": true,
-              "neverError": true
-            }
-          }
-        }
-      },
-      "id": "bf0bbfb3-c5c5-4adb-a547-cddedb695827",
-      "name": "POST failure",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        1968,
-        560
-      ],
-      "credentials": {
-        "httpHeaderAuth": {
-          "id": "iEyhtKjY6jUwamgR",
-          "name": "FastAPI secret"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "id": "adff71ca-f394-4461-8545-b4eb8881a9c9",
-              "name": "status",
-              "value": "failed",
-              "type": "string"
-            },
-            {
-              "id": "99784e73-45f5-475b-9aa1-037364cc9684",
-              "name": "review_id",
-              "value": "={{ $('When called by WF-C').first().json.review_id }}",
-              "type": "string"
-            },
-            {
-              "id": "092865dd-7c9a-4b3f-b178-d1dd4e48ac5c",
-              "name": "failure_response",
-              "value": "={{ $json.body }}",
-              "type": "object"
-            },
-            {
-              "id": "67a1bb72-3a2d-4bc9-a1dc-3cddc607617b",
-              "name": "failure_recorded",
-              "value": "={{ $json.statusCode === 200 }}",
-              "type": "boolean"
-            }
-          ]
-        },
-        "options": {}
-      },
-      "id": "73f8a05a-f80a-46e8-b715-deb1727688ba",
-      "name": "Return failed",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        2208,
-        560
-      ]
-    }
-  ],
-  "pinData": {},
+  "active": true,
   "connections": {
     "When called by WF-C": {
       "main": [
         [
           {
-            "node": "First attempt",
+            "node": "Has review_id?",
             "type": "main",
             "index": 0
           }
@@ -720,9 +171,627 @@
           }
         ]
       ]
+    },
+    "Has review_id?": {
+      "main": [
+        [
+          {
+            "node": "First attempt",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "no review_id",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
-  "active": true,
+  "id": "CDFpxt421DzZKIva",
+  "meta": null,
+  "name": "C1 Web research",
+  "nodeGroups": [],
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## C1 Web research (sub-workflow of WF-C)\n1. OpenAI Chat Model: credential `OpenAI` (model gpt-4.1-mini, D3.2).\n2. tavily_search: Header Auth credential `Tavily` (Name `Authorization`, Value `Bearer tvly-...`).\n3. POST web-research and POST failure: Header Auth `FastAPI secret`.\n4. Settings > Error Workflow = WF-D Errors. Save (no publish needed for a sub-workflow).\n\nMax 3 attempts (D3.13); 422 errors go back to the agent. After 3 failed attempts, a non-422 answer or an agent error the item is reported as failed (D3.14) and C1 returns status `failed`.",
+        "height": 320,
+        "width": 420
+      },
+      "id": "741624c5-2aad-4e9f-9bc8-df3ef5399b8c",
+      "name": "Setup notes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "review_id"
+            },
+            {
+              "name": "ticker"
+            },
+            {
+              "name": "company_name"
+            },
+            {
+              "name": "review_type"
+            },
+            {
+              "name": "evaluation_purpose"
+            },
+            {
+              "name": "deal_value",
+              "type": "any"
+            },
+            {
+              "name": "trigger_reason"
+            }
+          ]
+        }
+      },
+      "id": "41d5962c-aa97-4c46-aa21-2613f6e19499",
+      "name": "When called by WF-C",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -304,
+        608
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ebe3e07e-f736-47a3-8f88-2930a1997cee",
+              "name": "attempt",
+              "value": "=1",
+              "type": "number"
+            },
+            {
+              "id": "8c8b1d52-0dbc-4573-9751-93a9722e7c3b",
+              "name": "validation_errors",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "cc688a5d-571b-4434-a641-6dc08186f00f",
+              "name": "previous_output",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "879c8a04-903d-4739-b1f6-37b2e91bab19",
+      "name": "First attempt",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfa7c004-ec8a-4cb8-954c-64ceaab79b49",
+              "name": "prompt",
+              "value": "=={{ `Company: ${$('When called by WF-C').first().json.company_name} (${$('When called by WF-C').first().json.ticker})\\nReview type: ${$('When called by WF-C').first().json.review_type} (candidate = potential partner or investment; partner = existing partner)\\nEvaluation purpose: ${$('When called by WF-C').first().json.evaluation_purpose}\\nDeal value (IDR): ${$('When called by WF-C').first().json.deal_value ?? 'not set'}\\nTrigger: ${$('When called by WF-C').first().json.trigger_reason}\\nToday: ${$now.setZone('Asia/Jakarta').toISODate()}\\n\\nResearch the news of the last 60 days about this company and return the JSON object.` + ($json.attempt > 1 ? `\\n\\nYour previous output was rejected by the validator. Fix ONLY what the errors describe, keep everything that was valid, and return the full corrected JSON object (no Markdown).\\n\\nErrors:\\n${$json.validation_errors}\\n\\nPrevious output:\\n${$json.previous_output}` : '') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "1f886fef-5b3f-41ee-90f3-f989bded8642",
+      "name": "Build prompt",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        480,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.prompt }}",
+        "options": {
+          "systemMessage": "You are a counterparty-risk research analyst for an Indonesian company that evaluates listed companies on the Indonesia Stock Exchange (IDX) as business partners or investment targets. You research recent news about ONE company and return structured evidence. You never invent facts.\n\nTOOL\n- tavily_search(query): searches news from the last 60 days and returns up to 10 results (url, title, content, published_date, score).\n- Run between 2 and 4 searches. Mix Indonesian and English queries. Use the company's name (without \"PT\" and \"Tbk\"), its ticker without \".JK\" and the main business line. Good topics: financial results, debt / bonds / ratings, legal cases or sanctions, management or ownership changes, major projects or contracts, payment problems, strikes or accidents, regulator actions.\n- Do not search for share-price tips or forum posts.\n\nRELEVANCE (do this for EVERY result you keep)\n- relevance (0 to 1) = how sure you are that the article is about THIS company, not about a company with a similar name, a subsidiary of another group, or the sector in general.\n  1.0 the article is mainly about the company; 0.7 the company is one of the main subjects; 0.4 only mentioned in passing; 0.1 a different company or unrelated.\n- relevance_reason: one short sentence in Bahasa Indonesia.\n- Keep irrelevant results in \"articles\" with their low score (they document the check), but never use them for insights. Only articles with relevance >= 0.5 can support an insight.\n\nINSIGHTS\n- 3 to 10 insights. Each one: a concrete finding from ONE article, why it matters for the relationship with this company (as partner or investment, calibrated by evaluation purpose and deal value), the article URL exactly as in \"articles\", and the publication date when known.\n- Prefer material facts (numbers, dates, named parties, decisions) over opinions. Do not repeat the same fact twice.\n- Never state share-price reactions: the price-news correlation is computed later from the event study.\n\nDATES\n- published_at: convert the tool's published_date to ISO 8601. Use \"YYYY-MM-DD\" when only the day is known, or a full timestamp with offset (e.g. \"2026-11-18T17:00:00+07:00\") when the time is known. If no date is given, leave published_at out. Never guess a date.\n\nOUTPUT\n- Write every text field in Bahasa Indonesia (sources may be Indonesian or English). Keep titles as published.\n- Return ONLY one JSON object, no Markdown, no comments, exactly these fields:\n{\n  \"articles\": [ { \"url\": str, \"title\": str, \"source\": str|null, \"published_at\": str|null, \"content\": str|null (max ~500 chars summary of the article), \"relevance\": number, \"relevance_reason\": str, \"query\": str (the query that found it) } ],\n  \"insights\": [ { \"finding\": str, \"why_it_matters\": str, \"source_url\": str, \"published_at\": str|null } ],\n  \"main_themes\": [ str ] (1 to 5 short themes),\n  \"overall_tone\": str (one line: positif / netral / negatif / campuran, with a short reason)\n}\n- No other fields. Each URL appears once in \"articles\".",
+          "maxIterations": 10
+        }
+      },
+      "id": "ef2b7c28-6bbc-4c28-ac77-d076a5c4d418",
+      "name": "Web research agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        688,
+        176
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-6.1-sol",
+          "mode": "list",
+          "cachedResultName": "gpt-6.1-sol"
+        },
+        "builtInTools": {},
+        "options": {
+          "timeout": 120000,
+          "maxRetries": 2
+        }
+      },
+      "id": "aa7b001d-c963-44f0-9b40-62d972a3f317",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        640,
+        624
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "VJp83EUJRZ5KRrv3",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "toolDescription": "Search news about the company from the last 60 days. Input: one search query (Indonesian or English). Returns up to 10 results with url, title, content, published_date and score.",
+        "method": "POST",
+        "url": "https://api.tavily.com/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"query\": {{ JSON.stringify($fromAI('query', 'Search query in Indonesian or English', 'string')) }},\n  \"topic\": \"news\",\n  \"days\": 60,\n  \"max_results\": 10,\n  \"search_depth\": \"basic\",\n  \"include_answer\": false,\n  \"include_raw_content\": false\n}",
+        "options": {},
+        "optimizeResponse": true,
+        "dataField": "results",
+        "fieldsToInclude": "selected",
+        "fields": "url,title,content,published_date,score"
+      },
+      "id": "98dd51e9-1850-43d4-9da4-1d5ae0f77211",
+      "name": "tavily_search",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.2,
+      "position": [
+        848,
+        624
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "FprWuVnubLrzVzdk",
+          "name": "Tavily"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL }}/reviews/items/{{ $('When called by WF-C').first().json.review_id }}/web-research",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.output }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 120000
+        }
+      },
+      "id": "7ad98cdf-5d74-44e8-9155-d0feefae55b5",
+      "name": "POST web-research",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1008,
+        240
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "iEyhtKjY6jUwamgR",
+          "name": "FastAPI secret"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "693b59ee-d247-48cc-94f2-9ff67cb452c8",
+                    "leftValue": "={{ $json.statusCode }}",
+                    "operator": {
+                      "type": "number",
+                      "operation": "equals"
+                    },
+                    "rightValue": 200
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "stored"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "db6e9e64-20f1-4406-9367-aa1007044052",
+                    "leftValue": "={{ $json.statusCode }}",
+                    "operator": {
+                      "type": "number",
+                      "operation": "equals"
+                    },
+                    "rightValue": 422
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "invalid"
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "other error"
+        }
+      },
+      "id": "a6f435f9-248d-42cf-bb1e-683157630f77",
+      "name": "Result",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1216,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "857fdd0c-3a0a-4f25-b35b-3c592ddb77b6",
+              "name": "status",
+              "value": "stored",
+              "type": "string"
+            },
+            {
+              "id": "61e2ace9-ecf0-407a-a9d9-005882bffb76",
+              "name": "review_id",
+              "value": "={{ $('When called by WF-C').first().json.review_id }}",
+              "type": "string"
+            },
+            {
+              "id": "6b6c47ff-354c-4e5e-a005-f80e0af9379f",
+              "name": "attempts",
+              "value": "={{ $('Build prompt').item.json.attempt }}",
+              "type": "number"
+            },
+            {
+              "id": "213363ad-b09e-47b3-9823-d06f2fc1708f",
+              "name": "insights_stored",
+              "value": "={{ $json.body.insights_stored }}",
+              "type": "number"
+            },
+            {
+              "id": "535c9e83-aad0-4d83-900e-2369a53cb0b9",
+              "name": "articles_stored",
+              "value": "={{ $json.body.articles_stored }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6aca76af-3c18-40fc-bf61-ed5a26e62e05",
+      "name": "Return stored",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1584,
+        48
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "6a890c30-db67-410f-84b7-128476be882e",
+              "leftValue": "={{ $('Build prompt').item.json.attempt }}",
+              "operator": {
+                "type": "number",
+                "operation": "lt"
+              },
+              "rightValue": 3
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "b5fbe9b2-a2d3-4b8c-bec0-934cd7823e32",
+      "name": "Attempts left?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1520,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "82277d93-fa69-4400-b78b-b24969321e56",
+              "name": "attempt",
+              "value": "={{ $('Build prompt').item.json.attempt + 1 }}",
+              "type": "number"
+            },
+            {
+              "id": "5e3f020c-fd91-4503-a0ec-5c304a93400a",
+              "name": "validation_errors",
+              "value": "={{ JSON.stringify($json.body.detail ?? $json.body, null, 1) }}",
+              "type": "string"
+            },
+            {
+              "id": "23bf06c8-0e7c-4b8c-9a4e-0ef84d278f0c",
+              "name": "previous_output",
+              "value": "={{ $('Web research agent').item.json.output }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "43cb6280-04ee-491a-b633-02e0b0df5022",
+      "name": "Next attempt",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1728,
+        272
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c2edf4b4-ba87-4eda-93cb-3a68bff437a3",
+              "name": "error_message",
+              "value": "={{ ('HTTP ' + $json.statusCode + ': ' + JSON.stringify($json.body.detail ?? $json.body)).slice(0, 3500) }}",
+              "type": "string"
+            },
+            {
+              "id": "f0d4676c-f8aa-4f73-92aa-ee0c43c93948",
+              "name": "attempts",
+              "value": "={{ $('Build prompt').item.json.attempt }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "997c8f7e-046a-480b-bc14-f95806b855e8",
+      "name": "Validation failed",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1728,
+        464
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e9720ab0-11ce-40f6-81f2-c745f82a8af7",
+              "name": "error_message",
+              "value": "={{ ('AI Agent error: ' + ($json.error?.message ?? JSON.stringify($json.error ?? $json))).slice(0, 3500) }}",
+              "type": "string"
+            },
+            {
+              "id": "fdc6b906-9bb0-4f93-bae6-7265ef5d79d2",
+              "name": "attempts",
+              "value": "={{ $('Build prompt').item.json.attempt }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e443fa4a-d315-430f-a9f1-170f7d04b5da",
+      "name": "Agent error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1040,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL }}/reviews/items/{{ $('When called by WF-C').first().json.review_id }}/failure",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ error_message: $json.error_message, step: 'web_research', attempts: $json.attempts }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "bf0bbfb3-c5c5-4adb-a547-cddedb695827",
+      "name": "POST failure",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1968,
+        560
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "iEyhtKjY6jUwamgR",
+          "name": "FastAPI secret"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "adff71ca-f394-4461-8545-b4eb8881a9c9",
+              "name": "status",
+              "value": "failed",
+              "type": "string"
+            },
+            {
+              "id": "99784e73-45f5-475b-9aa1-037364cc9684",
+              "name": "review_id",
+              "value": "={{ $('When called by WF-C').first().json.review_id }}",
+              "type": "string"
+            },
+            {
+              "id": "092865dd-7c9a-4b3f-b178-d1dd4e48ac5c",
+              "name": "failure_response",
+              "value": "={{ $json.body }}",
+              "type": "object"
+            },
+            {
+              "id": "67a1bb72-3a2d-4bc9-a1dc-3cddc607617b",
+              "name": "failure_recorded",
+              "value": "={{ $json.statusCode === 200 }}",
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "73f8a05a-f80a-46e8-b715-deb1727688ba",
+      "name": "Return failed",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2208,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "ab569bb7-95c7-4423-8d90-09316546e862",
+              "leftValue": "={{ $json.review_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": "=",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -64,
+        608
+      ],
+      "id": "57faeb1e-7ebe-4eb4-b8a1-35aed947530f",
+      "name": "Has review_id?"
+    },
+    {
+      "parameters": {
+        "errorMessage": "No review_id received from WF-C"
+      },
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        272,
+        752
+      ],
+      "id": "2dd6bbc9-86d1-4ce1-9c25-b405faf50887",
+      "name": "no review_id"
+    }
+  ],
+  "pinData": {},
   "settings": {
     "executionOrder": "v1",
     "binaryMode": "separate",
@@ -730,13 +799,9 @@
     "errorWorkflow": "EGivLPbkGBnCMRg8",
     "timezone": "Asia/Jakarta",
     "callerPolicy": "workflowsFromSameOwner",
-    "availableInMCP": false
+    "availableInMCP": false,
+    "saveExecutionProgress": true
   },
-  "versionId": "dd7c722e-e6d5-4d5d-be9f-79e16c77d997",
-  "meta": {
-    "instanceId": "5cd5ba21dae178406837e5194e9319cfcb86a9d8ec789c61b5fa701b166a4ced"
-  },
-  "nodeGroups": [],
-  "id": "CDFpxt421DzZKIva",
-  "tags": []
+  "tags": [],
+  "versionId": "27aa354e-d671-4419-8b83-b41bc11bb3e1"
 }
