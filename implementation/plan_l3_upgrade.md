@@ -231,7 +231,7 @@ Found while testing real files, to cover in this task: some reports are AES-encr
 - `reviews.remap_pages(payload: dict, page_map: list[int]) -> None`: rewrites every `page_number` in findings, checklist, figure checks, auditor opinion and going concern; raises `Invalid` for a number outside `1..len(page_map)`.
 - `api_models.DocumentAnalysisReport` gains `analyst_checklist: list[ChecklistEntry] = []` and `page_selection: PageSelectionReport | None = None`.
 
-- [ ] **Step 1: Write the failing tests** (reuse the valid L3 body already in `test_review_schemas.py`, named here `valid_l3()`; add `analyst_checklist` to it and to the integration test body)
+- [x] **Step 1: Write the failing tests** (reuse the valid L3 body already in `test_review_schemas.py`, named here `valid_l3()`; add `analyst_checklist` to it and to the integration test body)
 
 ```python
 def checklist():
@@ -266,34 +266,51 @@ def test_remap_rejects_a_page_outside_the_file():
 
 Integration test `test_reuse_skips_results_without_checklist`: store an item, remove `analyst_checklist` from its `document_analysis` with SQL, call reuse from a second item of the same ticker and md5 → `reused` is false.
 
-- [ ] **Step 2:** `docker compose run --rm api pytest tests/test_review_schemas.py -v` → FAIL.
-- [ ] **Step 3:** Implement. In `store_document_analysis`, remap before the insight rows are built, so `rag.insights.page_number` is original too; keep `page_selection` inside `document_analysis`. In the reuse query add `and document_analysis ? 'analyst_checklist'`.
-- [ ] **Step 4:** `docker compose run --rm api pytest` → all pass; integration tests need a working `TEST_DATABASE_URL`.
+- [x] **Step 2:** `docker compose run --rm api pytest tests/test_review_schemas.py -v` → FAIL.
+- [x] **Step 3:** Implement. In `store_document_analysis`, remap before the insight rows are built, so `rag.insights.page_number` is original too; keep `page_selection` inside `document_analysis`. In the reuse query add `and document_analysis ? 'analyst_checklist'`.
+- [x] **Step 4:** `docker compose run --rm api pytest` → all pass; integration tests need a working `TEST_DATABASE_URL`.
+Done on 2026-12-11 (246 tests and 30 database tests pass). Changed while building:
+- `page_selection` accepts the `select-pages` response as it is (extra fields are ignored) and rejects a page map that is not increasing or leaves `1..total_pages`.
+- Pages are converted before the embedding call, so a wrong page costs nothing; the 422 names every field outside the file.
+- The checklist section, output shape and example of `document_analysis.md` were added here (part of Task 4 Step 1), because the prompt example is a test of this endpoint.
+- Until Task 4 is imported, the current C2 sends no checklist and its L3 result is rejected with 422.
+
 - [ ] **Step 5:** Commit after approval: `feat: analyst checklist and original page citations`.
 
 ### Task 4: Prompt and C2 workflow
 
 **Files:** modify `n8n/prompts/document_analysis.md`, `n8n/workflows/c2_document_analysis.json`; create `docs/n8n-guide-l3-upgrade.md`.
 
-- [ ] **Step 1:** In the prompt add placeholder `{page_note}`: when trimmed, "The attached file is a selection of pages from the report. 'not found' means not in these pages; never state that the company does not disclose something."; otherwise empty. Add a CHECKLIST section with the seven questions from the spec, add `analyst_checklist` to the output shape, and add the seven entries to the example output.
-- [ ] **Step 2:** In `backend/`, run `python -m pytest tests/test_prompt_examples.py -v` on the host (skipped inside Docker) → 4 passed.
+- [x] **Step 1:** In the prompt add placeholder `{page_note}`: when trimmed, "The attached file is a selection of pages from the report. 'not found' means not in these pages; never state that the company does not disclose something."; otherwise empty. Add a CHECKLIST section with the seven questions from the spec, add `analyst_checklist` to the output shape, and add the seven entries to the example output. (The CHECKLIST section, output shape and example are done; `{page_note}` is still to do.)
+- [x] **Step 2:** In `backend/`, run `python -m pytest tests/test_prompt_examples.py -v` on the host (skipped inside Docker) → 4 passed.
 Interim reports (added 2026-12-11): most quarterly files are unaudited and cover only part of a year. The analysis must state the period and audit status it read from the file, and must not read interim figures as full-year figures (this includes the comparison with the yfinance figures). Add this rule to the prompt in Step 1.
 
-- [ ] **Step 3:** Draft the nodes after `Download PDF` (`Upload PDF to notebook` stays on the original):
+- [x] **Step 3:** Draft the nodes after `Download PDF` (`Upload PDF to notebook` stays on the original):
   `Outline` (HTTP Request, binary body `data`, header credential, timeout 600000, On Error: Continue) → `Route` (Switch on `route`, see `plan_l3_approval.md` Task 3).
   True: `Contents file` (Convert to File, `contents_pdf_base64`) → `Choose pages` (Gemini, document, `gemini-3.5-flash-lite`, prompt from `page_selection.md`) → `Restore PDF` (Merge with the `Download PDF` output) → `Select pages` (HTTP Request, query `choices` = the model text, fence removed; `{}` when `Choose pages` failed) → `Trimmed?` → `Trimmed file` (Convert to File) → `First attempt`.
   `whole`, or an approved file: `Select pages` with `{}` and use its `pdf_base64` when present (unlocked copy), else the downloaded file. `too_big` or `too_long`: `Input error` asking for a cut file. When `Outline` or `Select pages` itself fails: L3 error as a diligence gap; a file is never sent whole as a fallback.
   `Build prompt` carries the new prompt. `Build body` adds `page_selection` = the `Select pages` response without `pdf_base64` and `too_long` (omitted when nothing was trimmed) and a second `llm_usage` entry with step `page_selection`.
-- [ ] **Step 4 (author):** Decide the C2 model (D5.7), import, connect credentials.
-- [ ] **Step 5 (author):** Run the AKRA review. Expected: `Return stored`; checklist has 7 rows; three checked page citations are correct in the **original** PDF.
+Done on 2026-12-11. Checked with a copy of C2 in a throwaway n8n, with stand-ins for Drive, Gemini, the notebook and the two database endpoints: cut, whole, needs approval and unreadable files, one 422 retry, and notebook page numbers. Changed while building:
+- `Restore PDF` is not used in C2; `Selection input` (Set) attaches the downloaded file for both the cut and the whole route, and `Analysis file` is the one node the prompt reads the PDF from.
+- The notebook note converts page numbers to the original ones.
+- The analysis model chosen in n8n (Gemini 3.8 Flash) is kept.
+- Interim reports are handled in the prompt only. An interim report of a past year would still be compared with the full-year yfinance figures.
+- `needs_approval` records an L3 error until the approval step exists.
+
+- [x] **Step 4 (author):** Decide the C2 model (D5.7), import, connect credentials.
+- [x] **Step 5 (author):** Run the AKRA review. Expected: `Return stored`; checklist has 7 rows; three checked page citations are correct in the **original** PDF.
+Real run on 2026-12-11 (AKRA, review ea5c4f9d): stored, 100 of 453 pages, 7 of 7 checklist items found, three figures match yfinance, no section missing. The author checked the cited pages. The export of the running C2 matches the file in the repository.
+
 - [ ] **Step 6:** Review the export, commit after approval: `feat: C2 analyses selected pages`.
 
 ### Task 5: Report page
 
 **Files:** modify `frontend/src/components/report/report-sections.tsx`, `frontend/src/lib/i18n/id.ts`, `frontend/src/lib/api-types.ts` (generated).
 
-- [ ] **Step 1:** `npm run gen:api` in `frontend/`.
-- [ ] **Step 2:** In `DocumentBlock`, add a checklist table (item label, answer or "Tidak ditemukan", page) above the three finding lists, and one line "N dari M halaman dianalisis" with the missing sections. Replace `citationNote` text with: page numbers refer to the original report and are produced by the model without automatic verification. Old reports without a checklist render as before.
-- [ ] **Step 3:** `npm run lint` and `npm run build` → no errors.
-- [ ] **Step 4:** `docker compose up -d --build dashboard`; check one new and one old report in the browser.
+- [x] **Step 1:** `npm run gen:api` in `frontend/`.
+- [x] **Step 2:** In `DocumentBlock`, add a checklist table (item label, answer or "Tidak ditemukan", page) above the three finding lists, and one line "N dari M halaman dianalisis" with the missing sections. Replace `citationNote` text with: page numbers refer to the original report and are produced by the model without automatic verification. Old reports without a checklist render as before.
+- [x] **Step 3:** `npm run lint` and `npm run build` → no errors.
+- [x] **Step 4:** `docker compose up -d --build dashboard`; check one new and one old report in the browser.
+Done on 2026-12-11. The note also lists sections that did not fit the page limit. An old report was checked on the real dashboard; the checklist and page note were checked with a temporary dashboard copy reading sample data, because no review with a checklist is stored yet.
+
 - [ ] **Step 5:** Commit after approval: `feat: show analyst checklist on the report page`.

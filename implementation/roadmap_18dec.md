@@ -4,6 +4,13 @@
 
 **How to track:** tick a part only when its "Done when" check passes. Detail steps live in the linked plans.
 
+## Status, 11 Dec
+
+- **Working on real data:** page selection (AKRA 453 pages to 100, WIKA 1,115 pages to 193), the analyst checklist (AKRA checked by the author), and the approval flow up to **decline**: analyst alert, then the decision email.
+- **Not yet run for real:** **approve**, where the whole file goes to Gemini and the conclusion is rewritten. Postponed by the author on 11 Dec to save Gemini quota; it still decides the 13 Dec checkpoint. WIKA's `report_location` stays on the test file until then.
+- **Ahead of the board:** parts 1b and 2b are built and tested with stand-ins. Next to build is part 3.
+- **Committed on branch `l3-upgrade`, not pushed.**
+
 ## Progress board
 
 | Done | Part | Target | Done when | Detail |
@@ -11,7 +18,7 @@
 | [ ] | **0. Ready to start** | 12 Dec | Integration tests connect; AKRA, WIKA, GOTO annual reports on this machine (AKRA = `AKR2025.pdf`, present); C2 model chosen (D5.7); pending changes committed | below |
 | [ ] | **1. Page selection** | 12–13 Dec | Statement pages, note list and chosen pages of GOTO, WIKA and AKRA checked by hand | `plan_l3_upgrade.md` Tasks 1–2 + gate |
 | [ ] | **1b. Approval rules and API** | 12 Dec | Route of a file and approval rules tested; request, approve and decline work in Swagger | `plan_l3_approval.md` Tasks 1–2 |
-| [ ] | **2. Analyst checklist in L3** | 13 Dec | AKRA review shows 7 checklist rows; 3 citations correct in the original PDF | `plan_l3_upgrade.md` Tasks 3–5 |
+| [x] | **2. Analyst checklist in L3** | 13 Dec | AKRA review shows 7 checklist rows; 3 citations correct in the original PDF | `plan_l3_upgrade.md` Tasks 3–5 |
 | [ ] | **2b. Approval in n8n and dashboard** | 13 Dec | The sustainability report declined once and approved once | `plan_l3_approval.md` Tasks 3–4 |
 | [ ] | **3. Comparison facts** | 14 Dec | `/compare` shows the facts table for 3 companies | `plan_comparison.md` Tasks 1, 2, 4 |
 | [ ] | **4. Comparison narrative** | 15 Dec | Narrative stored; neutrality check passed | `plan_comparison.md` Tasks 3, 5 |
@@ -24,9 +31,9 @@
 **Checkpoint, 15 Dec night:** if part 4 is not working, ship the comparison with the facts table only and move on to part 5.
 
 ## Part 0
-- [ ] New password in `TEST_DATABASE_URL`; `docker compose run --rm api pytest` passes.
-- [ ] Gemini billing decided (the free tier could not take a full report).
-- [ ] C2 model chosen (D5.7).
+- [x] New password in `TEST_DATABASE_URL`; `docker compose run --rm api pytest` passes (11 Dec: 259 passed, 5 skipped; 40 integration).
+- [x] Gemini billing decided (11 Dec): stay on the free tier and wait for the quota to refresh. Model prices in `.env` are left empty for now.
+- [x] C2 model chosen (D5.7): `gemini-3.8-flash`; page choice on `gemini-3.5-flash-lite`.
 - [ ] Commit the pending changes by file name. `secret.md` is untracked and not ignored: keep it out of the repository.
 
 ## Part 5: evaluation
