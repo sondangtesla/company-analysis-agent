@@ -38,19 +38,25 @@
 
 **Keys:** `total_score`, `band`, `score_reliable`, `price`, `risk`, `profitability`, `leverage`, `cash_flow`, `risk_level`, `recommendation`, `conditions`, `flag.<CODE>`, `auditor_opinion`, `going_concern`, `figure_mismatch.<metric>`, `checklist.<item>`, `news_tone`, `gap.<n>`. A value that does not exist is `"tidak tersedia"`. Labels in Bahasa Indonesia.
 
-**Marks:** per aspect, `stronger` = highest score and `weaker` = lowest, only when the difference is 5 points or more.
+**Marks:** per aspect, only when highest minus lowest is 10 or more. `stronger` = every score with `highest - score < 10`; `weaker` = every score with `score - lowest < 10`; a company in both lists is removed from both.
 
-- [ ] **Step 1: Write the failing tests** with a helper `item(ticker, **overrides)` returning a minimal completed row (aspect scores in `report.gold.aspect_scores`, flags in `report.gold.flags`, gaps in `report.diligence_gaps`).
+- [x] **Step 1: Write the failing tests** with a helper `item(ticker, **overrides)` returning a minimal completed row (aspect scores in `report.gold.aspect_scores`, flags in `report.gold.flags`, gaps in `report.diligence_gaps`).
 
 ```python
 def test_companies_are_alphabetical():
     sheet = build_facts([item("WIKA.JK"), item("AKRA.JK")])
     assert [c["ticker"] for c in sheet["companies"]] == ["AKRA.JK", "WIKA.JK"]
 
-def test_marks_need_a_five_point_gap():
-    sheet = build_facts([item("A.JK", cash_flow=70, risk=52), item("B.JK", cash_flow=40, risk=50)])
+def test_marks_need_a_ten_point_gap():
+    sheet = build_facts([item("A.JK", cash_flow=70, risk=58), item("B.JK", cash_flow=40, risk=50)])
     assert sheet["marks"]["cash_flow"] == {"stronger": ["A.JK"], "weaker": ["B.JK"]}
     assert sheet["marks"]["risk"] == {"stronger": [], "weaker": []}
+
+def test_near_equal_scores_share_a_mark():
+    sheet = build_facts([item("A.JK", cash_flow=70, risk=60), item("B.JK", cash_flow=68, risk=52),
+                         item("C.JK", cash_flow=40, risk=45)])
+    assert sheet["marks"]["cash_flow"] == {"stronger": ["A.JK", "B.JK"], "weaker": ["C.JK"]}
+    assert sheet["marks"]["risk"] == {"stronger": ["A.JK"], "weaker": ["C.JK"]}   # B is near both ends
 
 def test_going_concern_and_gap_are_critical():
     sheet = build_facts([item("A.JK", going_concern="yes"), item("B.JK", gaps=["Annual report analysis failed"])])
@@ -67,10 +73,17 @@ def test_warns_when_sectors_differ():
     assert any("sektor" in w for w in sheet["warnings"])
 ```
 
-- [ ] **Step 2:** `docker compose run --rm api pytest tests/test_comparison_facts.py -v` → FAIL.
-- [ ] **Step 3:** Implement `build_facts`.
-- [ ] **Step 4:** Same command → 5 passed.
+- [x] **Step 2:** `docker compose run --rm api pytest tests/test_comparison_facts.py -v` → FAIL.
+- [x] **Step 3:** Implement `build_facts`.
+- [x] **Step 4:** Same command → 6 passed.
 - [ ] **Step 5:** Commit after approval: `feat: build comparison fact sheet`.
+
+**Done 2026-12-11:** 13 tests (more than listed above), 272 in the whole suite; tried read-only on the latest reviews of AKRA, GOTO and WIKA.
+
+**Finding, fixed at the source (approved by the author 2026-12-11):** WIKA shares have not traded since 2025-02-17, so the flat price scored risk 100 and price 68.85. Now 30 calendar days without volume give a HIGH `TRADING_SUSPENDED` market flag and no price or risk score (`mkt-v3`, `score-v2`). After the recalculation WIKA is the only flagged ticker: total 29.59 to 10.28, marked unreliable (data coverage 47%).
+
+**Left as is:** beta, relative volatility and relative drawdown of a suspended ticker still show the computed values. Reviews stored before the fix keep their old snapshot; WIKA needs one new review before the comparison and the demo.
+
 
 ### Task 2: Narrative validation, storage and API
 

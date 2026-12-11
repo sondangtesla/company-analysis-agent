@@ -19,9 +19,10 @@ An analyst compares reviewed companies against a business need and chooses. The 
 | **B. Facts table + validated AI narrative** (chosen) | Needs a prompt, a workflow, validation and evaluation |
 
 ## 4. Proposed details
-- 2 to 4 companies; business need 10 to 300 characters.
+- 2 to 4 companies (approved 2026-12-11); business need 10 to 300 characters.
 - Page `/compare` with the navigation label "Bandingkan" (fifth page; `SPEC.md` §6 changes).
-- Companies are always listed alphabetically, never ranked.
+- Companies are always listed alphabetically, never ranked (approved 2026-12-11).
+- "Stronger / weaker" marks per aspect (approved 2026-12-11): only when highest and lowest differ by **10 points** or more. Every company less than 10 below the highest is "stronger", every company less than 10 above the lowest is "weaker", and one that is both gets no mark.
 - The agent runs in n8n, like every other agent in this project.
 - The facts table works without the narrative, so it can be shown even if the model call fails.
 
