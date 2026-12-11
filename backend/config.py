@@ -189,6 +189,9 @@ RELATIONSHIP_POOR_SCORE_MAX: int = 2       # payment timeliness / delivery quali
 RELATIONSHIP_INCIDENTS_MIN: int = 3        # incident count at or above -> MEDIUM
 FIGURE_MATCH_TOLERANCE: float = 0.01       # L3 report figure vs yfinance: |difference| <= 1% counts as a match
 REVIEW_TIMEOUT_MINUTES: int = int(_env("REVIEW_TIMEOUT_MINUTES") or "60")  # processing part of a batch (D3.8)
+L3_PAGE_CAP: int = int(_env("L3_PAGE_CAP") or "120")  # reports of at most this many pages are not cut
+L3_CUT_PAGE_CAP: int = int(_env("L3_CUT_PAGE_CAP") or "300")  # most pages of a cut report sent to Gemini
+L3_MAX_FILE_BYTES: int = int(_env("L3_MAX_FILE_MB") or "25") * 1_000_000  # largest file sent to Gemini
 
 # ---------------------------------------------------------------------------
 # API

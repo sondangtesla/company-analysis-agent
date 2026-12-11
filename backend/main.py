@@ -13,7 +13,7 @@ import uuid
 from contextlib import asynccontextmanager
 from typing import Any, Optional
 
-from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request
+from fastapi import BackgroundTasks, Body, Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.routing import Route
@@ -33,6 +33,7 @@ from api_models import (  # noqa: E402
 import db  # noqa: E402
 import insights  # noqa: E402
 import mcp_server  # noqa: E402
+import page_selection  # noqa: E402
 import relationship  # noqa: E402
 import reviews  # noqa: E402
 import watchlist  # noqa: E402
@@ -237,6 +238,24 @@ def company(ticker: str) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 # Workflow 2: reviews
 # ---------------------------------------------------------------------------
+# L3 page selection. n8n sends the PDF as the raw request body. Plain `def`: reading a long report is CPU work.
+@app.post("/documents/outline", tags=["Documents (n8n)"], dependencies=N8N)
+def document_outline(pdf: bytes = Body(..., media_type="application/pdf")):
+    try:
+        return page_selection.outline_report(pdf, config.L3_PAGE_CAP, config.L3_MAX_FILE_BYTES)
+    except page_selection.UnreadablePdf as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@app.post("/documents/select-pages", tags=["Documents (n8n)"], dependencies=N8N)
+def document_select_pages(choices: str = "{}", pdf: bytes = Body(..., media_type="application/pdf")):
+    try:
+        return page_selection.cut_report(pdf, choices, config.L3_PAGE_CAP, config.L3_MAX_FILE_BYTES,
+                                         config.L3_CUT_PAGE_CAP)
+    except page_selection.UnreadablePdf as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
 @app.post("/reviews", status_code=201, response_model=BatchCreated, responses=ERROR_RESPONSES, tags=["Reviews"])
 def create_review(request: ReviewCreateIn) -> dict[str, Any]:
     """Create one batch and hand it to n8n. 409 when a ticker is already in an unfinished batch; when n8n is

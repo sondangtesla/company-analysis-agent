@@ -12,3 +12,4 @@ pandas-market-calendars>=4.4.0
 httpx>=0.27.0
 pytest>=8.0.0
 mcp>=2.3,<3
+pypdf[crypto]>=5

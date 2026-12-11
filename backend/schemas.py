@@ -453,6 +453,25 @@ class DocumentReuseIn(StrictModel):
     report_file_name: Optional[str] = None
 
 
+class ChapterChoice(StrictModel):
+    """A chapter of the annual report chosen by the model from the table of contents (printed page numbers)."""
+    key: Literal["risk_management", "mda"]
+    printed_start: int = Field(..., ge=1)
+    printed_end: int = Field(..., ge=1)
+
+    @model_validator(mode="after")
+    def _order(self) -> "ChapterChoice":
+        if self.printed_end < self.printed_start:
+            raise ValueError(f"chapter {self.key}: printed_end is before printed_start")
+        return self
+
+
+class SelectionChoices(StrictModel):
+    """What the page-selection model picked; Python turns it into PDF pages and verifies them."""
+    chapters: list[ChapterChoice] = Field(default_factory=list)
+    notes: list[int] = Field(default_factory=list, description="Numbers of the notes to the financial statements")
+
+
 class DocumentAnalysisOut(StrictModel):
     fiscal_year: int = Field(..., ge=2000, le=2100)
     disclosed_risks: list[L3Finding] = Field(..., min_length=1, description="(a)")

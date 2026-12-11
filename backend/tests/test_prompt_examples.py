@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from schemas import AssessmentOut, DocumentAnalysisOut, WebResearchOut
+from schemas import AssessmentOut, DocumentAnalysisOut, SelectionChoices, WebResearchOut
 from json_fence import strip_json_fence
 
 PROMPTS = Path(__file__).resolve().parents[2] / "n8n" / "prompts"
@@ -27,6 +27,7 @@ def example(name: str) -> dict:
     ("web_research.md", WebResearchOut),
     ("document_analysis.md", DocumentAnalysisOut),
     ("synthesis.md", AssessmentOut),
+    ("page_selection.md", SelectionChoices),
 ])
 def test_example_output_is_valid(name, model):
     model.model_validate(example(name))

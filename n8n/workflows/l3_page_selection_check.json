@@ -1,0 +1,510 @@
+{
+  "id": "L3PageSelectCheck",
+  "name": "L3 page selection check",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "L3 page selection check",
+        "formDescription": "Upload an annual report or financial statements. Nothing is saved to the database; the model only sees the contents pages and the note titles.",
+        "formFields": {
+          "values": [
+            {
+              "fieldName": "report",
+              "fieldLabel": "Report (PDF)",
+              "fieldType": "file",
+              "multipleFiles": false,
+              "acceptFileTypes": ".pdf",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "appendAttribution": false,
+          "path": "l3-page-check"
+        }
+      },
+      "id": "d30f7534-c48e-5a52-ba87-e6e7799db4f3",
+      "name": "Upload report",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.5,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "0f6c1c6e-2d0a-4a53-9a55-6d1c2f9b7a10"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL }}/documents/outline",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "binaryData",
+        "inputDataFieldName": "report",
+        "options": {
+          "timeout": 600000
+        }
+      },
+      "id": "1b51c28e-4646-5b87-97f8-81b0de6a7082",
+      "name": "Outline",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        200
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "iEyhtKjY6jUwamgR",
+          "name": "FastAPI secret"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1",
+              "leftValue": "={{ $json.route }}",
+              "rightValue": "cut",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "69e37599-fe08-5572-8286-8dc951a3a7f4",
+      "name": "Can be cut?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "toBinary",
+        "sourceProperty": "contents_pdf_base64",
+        "options": {
+          "fileName": "contents.pdf",
+          "mimeType": "application/pdf"
+        }
+      },
+      "id": "3c25e7ba-2dae-5708-8566-3f1ac5f7d87a",
+      "name": "Contents file",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3.5-flash-lite",
+          "mode": "id"
+        },
+        "text": "={{ `You are a credit analyst opening the annual report or financial statements of an Indonesian listed company. Attached are only the first pages of the file. You do not analyse anything yet: you choose which parts of the report are worth reading.\n\nCHAPTERS\n- Find the table of contents in the attached pages.\n- risk_management: the chapter about risk management.\n- mda: only the parts of the Management Discussion and Analysis (\"Analisis dan Pembahasan Manajemen\") about financial position, financial performance, cash flows and the ability to pay debt. Leave out industry overviews and operational reviews.\n- printed_start and printed_end are the page numbers as printed in the table of contents.\n- If the attached pages have no table of contents, or it does not list a chapter, leave that chapter out. Never guess a page number.\n\nNOTES TO THE FINANCIAL STATEMENTS\nFrom the list of notes below, choose the numbers of the notes that answer these questions:\n1. Does the profit turn into cash? Include every receivables note: trade receivables (ageing and allowance for credit losses) and, where listed, retention receivables, unbilled receivables, gross amounts due from customers and contract assets.\n2. What falls due within 12 months, and can it be paid?\n3. Was a loan covenant breached or waived?\n4. Are there contingent liabilities, court cases or guarantees?\n5. What flows to related parties?\n6. Does the business depend on a few customers or suppliers?\n7. What changed after the reporting date?\n- Choose only numbers that are in the list. Typical choices: every receivables note, loans, bonds, leases and other borrowings, related parties, commitments and contingencies, going concern, financial risk management, events after the reporting period.\n- Do not choose general information or the accounting-policy notes: they are long and answer none of the questions.\n\nOUTPUT\n- Return ONLY one JSON object, no Markdown, no comments, exactly these fields:\n{\n  \"chapters\": [ { \"key\": \"risk_management\"|\"mda\", \"printed_start\": int, \"printed_end\": int } ],\n  \"notes\": [ int ]\n}\n- \"chapters\" may be an empty list. No other fields.\n\nNotes to the financial statements:\n${$('Outline').first().json.notes.map(n => n.number + '. ' + n.title).join('\\n')}\n\nRead the attached pages and return the JSON object.` }}",
+        "inputType": "binary",
+        "simplify": false,
+        "options": {
+          "maxOutputTokens": 4096
+        }
+      },
+      "id": "dd6763aa-8044-51b7-90ca-6451f4339cf8",
+      "name": "Choose pages",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        880,
+        0
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Mh1oxMwDL2OGhuJo",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8677e96f-7724-433f-a068-0807ee7ce67b",
+              "name": "output_text",
+              "value": "={{ ($json.candidates?.[0]?.content?.parts ?? []).filter(p => !p.thought).map(p => p.text ?? '').join('').trim().replace(/^```[A-Za-z0-9_-]*[ \\t]*\\r?\\n?/, '').replace(/\\r?\\n?[ \\t]*```$/, '').trim() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2428628a-88f1-52eb-ad66-8c2e7d9a1c86",
+      "name": "Read output",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1100,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "id": "cc511599-3a65-56ab-8412-9c3db9d0e949",
+      "name": "Restore PDF",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1320,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL }}/documents/select-pages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "binaryData",
+        "inputDataFieldName": "report",
+        "options": {
+          "timeout": 600000
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "choices",
+              "value": "={{ $json.output_text || 'no answer' }}"
+            }
+          ]
+        }
+      },
+      "id": "5049c0ed-a165-5b28-97a4-4afdf0e05c18",
+      "name": "Select pages",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        140
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "iEyhtKjY6jUwamgR",
+          "name": "FastAPI secret"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1",
+              "leftValue": "={{ $json.pdf_base64 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "4b7f3aca-7b16-57af-93f1-6da26f92b700",
+      "name": "Cut file ready?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1760,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "toBinary",
+        "sourceProperty": "pdf_base64",
+        "options": {
+          "fileName": "selected.pdf",
+          "mimeType": "application/pdf"
+        }
+      },
+      "id": "9f68d03a-98d5-5a5b-9393-e928e13da024",
+      "name": "Selected file",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        1980,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "returnBinary",
+        "completionTitle": "Cut file ready",
+        "completionMessage": "={{ (() => { const r = $('Select pages').first().json; const runs = []; for (const p of r.page_map) { const last = runs[runs.length - 1]; if (last && p === last[1] + 1) last[1] = p; else runs.push([p, p]); } const ranges = runs.map(([a, b]) => a === b ? `${a}` : `${a}-${b}`).join(', '); const answer = $('Read output').first().json.output_text; const failed = $('Choose pages').first().json.error; return `${r.page_map.length} of ${r.total_pages} pages: ${ranges}. ` + `Found: ${r.sections_found.join(', ') || 'nothing'}. Not in this document: ${r.sections_missing.join(', ') || 'nothing'}. ` + `Did not fit the page limit: ${r.sections_cut.map(c => `${c.section} (${c.included} of ${c.pages} pages)`).join(', ') || 'nothing'}. ` + (r.choices_ignored ? `THE MODEL ANSWER WAS NOT USABLE, note titles were used instead` + (failed ? ` (${typeof failed === 'string' ? failed : failed.message})` : '') + '. ' : 'The model answer was used. ') + `Model answer: ${answer || 'none'}`; })() }}",
+        "inputDataFieldName": "data",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "a867160e-8751-5176-b7a3-1eab62050602",
+      "name": "Download result",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        2200,
+        0
+      ],
+      "webhookId": "5b0e2f4a-8a1d-4f6e-9c47-2f0a1d3e8b21"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "Still too big",
+        "completionMessage": "The cut file is over the size limit and would not be sent.",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "94a4c319-6feb-537c-afe6-6b24914e9452",
+      "name": "Show too big",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        1980,
+        180
+      ],
+      "webhookId": "7a2d9c11-3e4b-4d0a-8f25-9b6c1e0d4a32"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "Not cut",
+        "completionMessage": "={{ ({ whole: 'It would be sent whole: its format is not recognised and it is short enough.', needs_approval: 'It would wait for the analyst to approve sending it whole.', too_big: 'It cannot be sent: it is over the size or page limit.' })[$json.route] }} ({{ $json.total_pages }} pages, {{ ($json.file_bytes / 1000000).toFixed(1) }} MB, reason: {{ $json.reason }})",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "c9bacd3f-7f2b-582d-a11f-9b24cb54be5d",
+      "name": "Show route",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        660,
+        300
+      ],
+      "webhookId": "9c4f1b72-6d2e-4a88-b013-5e7a2c9f0d43"
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "The API call failed",
+        "completionMessage": "={{ typeof $json.error === 'string' ? $json.error : ($json.error?.message ?? 'unknown error') }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "a69f0a2e-1df7-52da-a3f4-3d843b8fa992",
+      "name": "Show API error",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        1760,
+        400
+      ],
+      "webhookId": "1e8b5d30-4f7c-4b19-a6d2-8c3f0a5b9e54"
+    }
+  ],
+  "connections": {
+    "Upload report": {
+      "main": [
+        [
+          {
+            "node": "Outline",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Restore PDF",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Outline": {
+      "main": [
+        [
+          {
+            "node": "Can be cut?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Show API error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Can be cut?": {
+      "main": [
+        [
+          {
+            "node": "Contents file",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Show route",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contents file": {
+      "main": [
+        [
+          {
+            "node": "Choose pages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Choose pages": {
+      "main": [
+        [
+          {
+            "node": "Read output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read output": {
+      "main": [
+        [
+          {
+            "node": "Restore PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Restore PDF": {
+      "main": [
+        [
+          {
+            "node": "Select pages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select pages": {
+      "main": [
+        [
+          {
+            "node": "Cut file ready?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Show API error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cut file ready?": {
+      "main": [
+        [
+          {
+            "node": "Selected file",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Show too big",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Selected file": {
+      "main": [
+        [
+          {
+            "node": "Download result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
