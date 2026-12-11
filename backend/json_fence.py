@@ -10,7 +10,8 @@ import re
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-FENCED_PATHS = re.compile(r"^/reviews/items/[^/]+/(web-research|document-analysis|assessment)/?$")
+FENCED_PATHS = re.compile(
+    r"^/(reviews/items/[^/]+/(web-research|document-analysis|assessment)|comparisons/[^/]+/narrative)/?$")
 FENCE = re.compile(r"^```[A-Za-z0-9_-]*[ \t]*\r?\n(?P<body>.*?)\r?\n?[ \t]*```$", re.DOTALL)
 
 

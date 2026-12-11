@@ -29,7 +29,9 @@ logger = logging.getLogger("counterparty_risk_api")
 
 import companies  # noqa: E402
 from api_models import (  # noqa: E402
-    BatchCreated, BatchDetail, BatchSummary, CompanyDetail, ReviewItemReport, WatchlistRow)
+    BatchCreated, BatchDetail, BatchSummary, CompanyDetail, ComparisonCandidate, ComparisonCreated, ComparisonDetail,
+    ReviewItemReport, WatchlistRow)
+import comparisons  # noqa: E402
 import db  # noqa: E402
 import insights  # noqa: E402
 import mcp_server  # noqa: E402
@@ -41,6 +43,8 @@ from pipeline import runner  # noqa: E402
 from schemas import (  # noqa: E402
     AssessmentOut,
     BatchStatusIn,
+    ComparisonIn,
+    ComparisonNarrativeOut,
     DashboardDecisionsIn,
     DecisionsIn,
     DocumentApprovalIn,
@@ -367,3 +371,39 @@ def decide_review(batch_id: uuid.UUID, body: DashboardDecisionsIn) -> dict[str, 
 @app.post("/reviews/{batch_id}/decisions", responses=ERROR_RESPONSES, tags=["Reviews (n8n)"], dependencies=N8N)
 def post_decisions(batch_id: uuid.UUID, body: DecisionsIn) -> dict[str, Any]:
     return reviews.record_decisions(batch_id, body)
+
+
+# ---------------------------------------------------------------------------
+# Company comparison
+# ---------------------------------------------------------------------------
+@app.get("/comparisons/candidates", response_model=list[ComparisonCandidate], responses=ERROR_RESPONSES,
+         tags=["Comparisons"])
+def comparison_candidates() -> list[dict[str, Any]]:
+    return comparisons.candidates()
+
+
+@app.post("/comparisons", status_code=201, response_model=ComparisonCreated, responses=ERROR_RESPONSES,
+          tags=["Comparisons"])
+def create_comparison(request: ComparisonIn) -> dict[str, Any]:
+    """Store the fact sheet of 2-4 companies and ask n8n for the narrative. When n8n is unreachable the facts are
+    still stored and the response carries a warning."""
+    return comparisons.create(request)
+
+
+@app.get("/comparisons/{comparison_id}", response_model=ComparisonDetail, responses=ERROR_RESPONSES,
+         tags=["Comparisons"])
+def comparison(comparison_id: uuid.UUID) -> dict[str, Any]:
+    return comparisons.get(comparison_id)
+
+
+@app.post("/comparisons/{comparison_id}/narrative", responses=ERROR_RESPONSES, tags=["Comparisons (n8n)"],
+          dependencies=N8N)
+def post_comparison_narrative(comparison_id: uuid.UUID, body: ComparisonNarrativeOut) -> dict[str, Any]:
+    return comparisons.store_narrative(comparison_id, body)
+
+
+@app.post("/comparisons/{comparison_id}/failure", responses=ERROR_RESPONSES, tags=["Comparisons (n8n)"],
+          dependencies=N8N)
+def post_comparison_failure(comparison_id: uuid.UUID, body: FailureIn) -> dict[str, Any]:
+    return comparisons.store_failure(comparison_id, body)
+

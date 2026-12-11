@@ -664,3 +664,38 @@ class DecisionsIn(BaseModel):
     @classmethod
     def _blank(cls, v: Any) -> Any:
         return _blank_to_none(v)
+
+
+# ---------------------------------------------------------------------------
+# Company comparison (implementation/comparison_design.md)
+# ---------------------------------------------------------------------------
+class ComparisonIn(BaseModel):
+    tickers: list[str] = Field(..., min_length=2, max_length=4)
+    business_need: str = Field(..., description="One sentence: what the analyst needs these companies for")
+
+    @field_validator("business_need")
+    @classmethod
+    def _need(cls, value: str) -> str:
+        value = value.strip()
+        if not 10 <= len(value) <= 300:
+            raise ValueError("business_need must be 10 to 300 characters")
+        return value
+
+
+class Claim(StrictModel):
+    text: str = Field(..., min_length=1, max_length=600)
+    fact_ids: list[str] = Field(..., min_length=1, description="Ids from the fact sheet that support the text")
+
+
+class CompanyNarrative(StrictModel):
+    ticker: str
+    strengths: list[Claim]
+    weaknesses: list[Claim] = Field(..., min_length=1, description="Cites every critical fact of the company")
+    tradeoff: Claim
+    need_fit: list[Claim] = Field(..., min_length=1)
+
+
+class ComparisonNarrativeOut(StrictModel):
+    companies: list[CompanyNarrative]
+    key_differences: list[Claim] = Field(..., min_length=1)
+    llm_usage: Optional[list[LlmUsageIn]] = None

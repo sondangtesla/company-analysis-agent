@@ -162,6 +162,7 @@ EMBEDDING_DIMENSIONS: int = 1536
 N8N_REVIEW_WEBHOOK_URL: str = _env("N8N_REVIEW_WEBHOOK_URL")
 N8N_WEBHOOK_TIMEOUT: float = float(_env("N8N_WEBHOOK_TIMEOUT", "10"))
 N8N_FOLLOWUP_WEBHOOK_URL: str = _env("N8N_FOLLOWUP_WEBHOOK_URL")  # adds an approved document to a review
+N8N_COMPARISON_WEBHOOK_URL: str = _env("N8N_COMPARISON_WEBHOOK_URL")  # writes the comparison narrative
 # n8n public API, used to stop the WF-C execution of a cancelled batch (D4.20).
 N8N_API_BASE_URL: str = _env("N8N_API_BASE_URL", "http://n8n:5678/api/v1").rstrip("/")
 N8N_API_KEY: str = _env("N8N_API_KEY")

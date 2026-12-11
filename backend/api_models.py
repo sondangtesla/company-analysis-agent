@@ -559,3 +559,84 @@ class ReviewItemReport(BaseModel):
     events: list[ItemEvent]
     relationship_assessment: Optional[RelationshipContext] = None
     document_approval: Optional[DocumentApproval] = None
+
+
+# ---------------------------------------------------------------------------
+# Company comparison (implementation/comparison_design.md)
+# ---------------------------------------------------------------------------
+class ComparisonCandidate(BaseModel):
+    """A company with a completed review; the latest one is what a comparison uses."""
+    ticker: str
+    company_name: str
+    sector: Optional[str] = None
+    review_id: UUID
+    reviewed_at: Optional[datetime] = None
+    modules: list[ModuleCode]
+    risk_level: Optional[RiskLevel] = None
+
+
+class ComparisonCreated(BaseModel):
+    comparison_id: UUID
+    dispatched: bool
+    warning: Optional[str] = None
+
+
+class ComparedCompany(BaseModel):
+    ticker: str
+    company_name: Optional[str] = None
+    sector: Optional[str] = None
+    review_id: UUID
+    modules: list[ModuleCode]
+    reviewed_at: Optional[str] = None
+
+
+class ComparisonFact(BaseModel):
+    id: str
+    ticker: str
+    key: str
+    label: str
+    value: str
+    critical: bool
+
+
+class AspectMark(BaseModel):
+    stronger: list[str]
+    weaker: list[str]
+
+
+class ComparisonSheet(BaseModel):
+    companies: list[ComparedCompany]
+    facts: list[ComparisonFact]
+    marks: dict[str, AspectMark]
+    warnings: list[str]
+
+
+class NarrativeClaim(BaseModel):
+    text: str
+    fact_ids: list[str]
+
+
+class NarrativeCompany(BaseModel):
+    ticker: str
+    strengths: list[NarrativeClaim]
+    weaknesses: list[NarrativeClaim]
+    tradeoff: NarrativeClaim
+    need_fit: list[NarrativeClaim]
+
+
+class ComparisonNarrative(BaseModel):
+    companies: list[NarrativeCompany]
+    key_differences: list[NarrativeClaim]
+
+
+class ComparisonDetail(BaseModel):
+    comparison_id: UUID
+    created_at: datetime
+    business_need: str
+    tickers: list[str]
+    facts: ComparisonSheet
+    narrative: Optional[ComparisonNarrative] = None
+    status: Literal["queued", "completed", "failed"]
+    error_message: Optional[str] = None
+    llm_usage: Optional[dict[str, Any]] = None
+

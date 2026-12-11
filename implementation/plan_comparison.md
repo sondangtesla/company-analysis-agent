@@ -98,7 +98,7 @@ def test_warns_when_sectors_differ():
 
 **Rejected by `validate_narrative`:** companies other than exactly those in the sheet; an unknown fact id; a strength or weakness citing another company's fact; a number in `text` that is in no cited fact (years 2000–2100 allowed; `,` and `.` treated alike); any of `terbaik`, `terburuk`, `paling unggul`, `pemenang`, `juara`, `sebaiknya pilih`, `disarankan memilih`, `lebih layak dipilih`, `best`, `winner` (matched as whole words); a critical fact of a company not cited by any of its weaknesses.
 
-- [ ] **Step 1: Write the failing tests** with `sheet()` holding companies A.JK and B.JK, fact `A.JK.cash_flow` = "70", `B.JK.cash_flow` = "40", critical `B.JK.going_concern`, and `narrative(**changes)` returning a valid output for it.
+- [x] **Step 1: Write the failing tests** with `sheet()` holding companies A.JK and B.JK, fact `A.JK.cash_flow` = "70", `B.JK.cash_flow` = "40", critical `B.JK.going_concern`, and `narrative(**changes)` returning a valid output for it.
 
 ```python
 def errors(n): return validate_narrative(n, sheet())
@@ -122,10 +122,13 @@ def test_company_cannot_borrow_a_fact():
     assert errors(narrative(a_strength=("Arus kas 40", ["B.JK.cash_flow"])))
 ```
 
-- [ ] **Step 2:** `docker compose run --rm api pytest tests/test_comparison_validation.py -v` → FAIL.
-- [ ] **Step 3:** Implement migration, models, `validate_narrative`, endpoints (422 returns the error list, as the other module endpoints do). `POST /comparisons` rejects a ticker without a completed review (422) and stores usage with `reviews.merge_usage`.
-- [ ] **Step 4:** `docker compose run --rm api python -m migrate`, then `docker compose run --rm api pytest` → all pass.
+- [x] **Step 2:** `docker compose run --rm api pytest tests/test_comparison_validation.py -v` → FAIL.
+- [x] **Step 3:** Implement migration, models, `validate_narrative`, endpoints (422 returns the error list, as the other module endpoints do). `POST /comparisons` rejects a ticker without a completed review (422) and stores usage with `reviews.merge_usage`.
+- [x] **Step 4:** `docker compose run --rm api python -m migrate`, then `docker compose run --rm api pytest` → all pass.
 - [ ] **Step 5:** Commit after approval: `feat: comparison API with neutrality checks`.
+
+**Done 2026-12-11:** migration 011 applied; 302 unit and 46 integration tests pass (the endpoints also have integration tests, `tests/test_comparisons_integration.py`). Decided while building: when the n8n call fails the comparison is stored as `failed`, so the page does not wait; module names such as `L3` and years are not counted as numbers.
+
 
 ### Task 3: Prompt and workflow WF-E
 
