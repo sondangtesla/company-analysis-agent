@@ -98,3 +98,39 @@ def test_flat_benchmark_gives_no_beta():
     prices = series([10.0 + i for i in range(300)])
     sig = gm.compute_signals(prices, pd.Series([1000.0] * 300, index=prices.index))
     assert np.isnan(sig.iloc[-1]["beta_1y"]) and np.isnan(sig.iloc[-1]["relative_volatility"])
+
+
+# ---------------------------------------------------------------------------
+# Suspended shares: a flat price is not a calm price
+# ---------------------------------------------------------------------------
+def traded(volumes):
+    frame = series([204.0] * len(volumes))
+    frame["volume"] = volumes
+    return frame
+
+
+def codes(signals, position=-1):
+    return [f["code"] for f in signals.iloc[position]["flags"]]
+
+
+def test_thirty_days_without_a_trade_is_a_high_flag():
+    sig = gm.compute_signals(traded([1000.0] * 10 + [0.0] * 30), None)
+    flag = sig.iloc[-1]["flags"][0]
+    assert (flag["code"], flag["severity"]) == ("TRADING_SUSPENDED", "HIGH")
+    assert flag["message"] == "No trading in the last 30 days (last trade: 2025-01-10)."
+    assert "TRADING_SUSPENDED" not in codes(sig, -2)   # 29 days
+
+
+def test_one_trade_ends_the_suspension():
+    sig = gm.compute_signals(traded([0.0] * 40 + [5.0]), None)
+    assert "TRADING_SUSPENDED" in codes(sig, -2) and codes(sig) == []
+
+
+def test_never_traded_in_the_stored_history():
+    sig = gm.compute_signals(traded([0.0] * 31), None)
+    assert sig.iloc[-1]["flags"][0]["message"] == "No trading in the last 30 days (last trade: none)."
+
+
+def test_unknown_volume_is_not_a_suspension():
+    assert codes(gm.compute_signals(traded([1000.0] + [np.nan] * 40), None)) == []
+    assert codes(gm.compute_signals(series([204.0] * 41), None)) == []   # no volume column at all

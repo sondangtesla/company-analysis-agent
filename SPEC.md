@@ -110,12 +110,14 @@ Ratios are computed only for periods where all required items exist. Operating c
 | Relative returns | 1/3/12-month return minus the IHSG return over the same window | — (score only) |
 | Beta | OLS beta of 252 daily returns against IHSG | — (information, filter, abnormal returns) |
 | Relative volatility / drawdown | 30-day volatility ÷ IHSG volatility; 90-day max drawdown − IHSG drawdown | — (information, filter) |
+| Days without trading | Calendar days since the last session with volume | `≥ 30` → `TRADING_SUSPENDED` (HIGH) |
 
 The thresholds of the first three signals were set from measured IDX distributions (Finding F1.5 in `implementation/fase1.md`).
 
 ### 4.7 Quantitative score (gold, daily)
 - Five aspects, each 0–100: **price performance** (1/3/12-month returns, absolute and relative to IHSG), **risk** (volatility, max drawdown), **profitability** (revenue growth, operating margin, ROE, consecutive losses), **leverage & liquidity** (DER, current ratio), **cash flow** (operating cash flow, FCF, earnings quality).
 - Metric score: linear interpolation between a "good" anchor (100) and a "bad" anchor (0). Aspect score = mean of its metrics. Total = weighted mean by purpose profile: **partner** (Strategic Partnership, Joint Venture) or **investment** (Minority Investment).
+- While `TRADING_SUSPENDED` is set, price performance and risk are not scored: a price that cannot move is not a calm price.
 - Missing metrics are excluded and the weights renormalised; `data_coverage` is stored, and a score below 60% coverage is marked unreliable.
 - Bands: ≥ 70 `healthy`, 50–69 `needs_attention`, < 50 `weak`. Flags stay separate hard red flags.
 - Operating cash flow and FCF are scored as ratios to revenue; anchors and weights in `implementation/fase1.md` §8.1.

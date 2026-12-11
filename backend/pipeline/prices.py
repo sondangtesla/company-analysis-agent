@@ -168,10 +168,10 @@ def update_prices(conn, run_id, tickers: list[str], now: Optional[datetime] = No
 
 def load_history(conn, ticker: str) -> pd.DataFrame:
     rows = conn.execute(
-        "select trade_date, close, adj_close from silver.price_history where ticker = %s order by trade_date",
+        "select trade_date, close, adj_close, volume from silver.price_history where ticker = %s order by trade_date",
         (ticker,),
     ).fetchall()
     if not rows:
-        return pd.DataFrame(columns=["close", "adj_close"])
+        return pd.DataFrame(columns=["close", "adj_close", "volume"])
     df = pd.DataFrame(rows).set_index("trade_date")
     return df.astype(float)

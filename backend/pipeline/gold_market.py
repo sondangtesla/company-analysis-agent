@@ -33,7 +33,8 @@ def compute_signals(prices: pd.DataFrame, benchmark: Optional[pd.Series],
                     shares_outstanding: Optional[float] = None) -> pd.DataFrame:
     """Signals for every date of `prices`.
 
-    prices: index = trade_date (sorted), columns `close`, `adj_close` (adj_close may be NaN -> close is used).
+    prices: index = trade_date (sorted), columns `close`, `adj_close` (adj_close may be NaN -> close is used) and,
+    when known, `volume`.
     benchmark: adj_close of the benchmark indexed by trade_date.
     Returns a frame indexed by trade_date with one column per gold.market_signals field (NaN when the window
     is not filled yet) plus `flags` (list of dicts).
@@ -75,8 +76,34 @@ def compute_signals(prices: pd.DataFrame, benchmark: Optional[pd.Series],
                     "benchmark_max_drawdown_90d", "beta_1y", "relative_volatility", "relative_drawdown_90d"):
             out[col] = np.nan
 
-    out["flags"] = [market_flags(row) for row in out.to_dict("records")]
+    out["flags"] = [market_flags(row) + suspension_flags(day, last)
+                    for row, day, last in zip(out.to_dict("records"), out.index, _idle_since(df))]
     return out
+
+
+def _idle_since(df: pd.DataFrame) -> list[tuple[Any, Any]]:
+    """Per date: (start of the current idle stretch, last traded date or None).
+
+    A date with unknown volume counts as traded: missing data is not evidence of a suspension.
+    """
+    volumes = df["volume"] if "volume" in df.columns else pd.Series(np.nan, index=df.index)
+    stretches, start, last = [], None, None
+    for day, volume in zip(df.index, volumes):
+        if volume != 0:
+            start, last = day, day
+        elif start is None:
+            start = day
+        stretches.append((start, last))
+    return stretches
+
+
+def suspension_flags(day: Any, stretch: tuple[Any, Any]) -> list[dict[str, str]]:
+    start, last = stretch
+    if (day - start).days < config.TRADING_SUSPENDED_DAYS:
+        return []
+    traded = last.isoformat()[:10] if last is not None else "none"
+    return [flag("TRADING_SUSPENDED", "HIGH",
+                 f"No trading in the last {config.TRADING_SUSPENDED_DAYS} days (last trade: {traded}).")]
 
 
 def _num(value: Any) -> Optional[float]:

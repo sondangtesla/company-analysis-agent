@@ -36,6 +36,8 @@ def metric_values(financial: Optional[dict[str, Any]], market: Optional[dict[str
     fin = financial or {}
     inputs = fin.get("inputs") or {}
     mkt = market or {}
+    if any(f["code"] == "TRADING_SUSPENDED" for f in mkt.get("flags") or []):
+        mkt = {}   # a price that cannot move says nothing about return or risk: both aspects stay unscored
     equity = inputs.get("stockholders_equity")
     negative_equity = equity is not None and equity <= 0
 

@@ -22,6 +22,11 @@ export const id = {
       message: (v: string[]) => `Volatilitas 30 hari ${v[0]}, lebih dari ${v[1]}x median satu tahunnya (${v[2]}).`,
     },
     LOW_LIQUIDITY: { label: "Likuiditas rendah", message: (v: string[]) => `Current ratio ${v[0]} di bawah ${v[1]}.` },
+    TRADING_SUSPENDED: {
+      label: "Saham tidak diperdagangkan",
+      message: (v: string[]) =>
+        `Tidak ada perdagangan ${v[0]} hari terakhir (terakhir diperdagangkan ${v[1]}); skor harga dan risiko tidak dihitung.`,
+    },
     NEGATIVE_EQUITY: { label: "Ekuitas negatif", message: () => "Ekuitas pemegang saham nol atau negatif." },
     HIGH_LEVERAGE: { label: "Utang tinggi", message: (v: string[]) => `Rasio utang terhadap ekuitas ${v[0]} melebihi ${v[1]}.` },
     OPERATING_LOSS: { label: "Rugi operasi", message: (v: string[]) => `Margin operasi ${v[0]}, artinya rugi dari usaha utama.` },

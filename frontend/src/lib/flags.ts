@@ -17,6 +17,7 @@ const PATTERNS: Record<string, RegExp> = {
   THIN_OPERATING_MARGIN: new RegExp(`Operating margin ${NUMBER} is below ${NUMBER}`),
   NEGATIVE_FCF: new RegExp(String.raw`negative \(${NUMBER}\)`),
   DISTRESS_ZONE: new RegExp(`score ${NUMBER} is below ${NUMBER}`),
+  TRADING_SUSPENDED: /last (\d+) days \(last trade: (\d{4}-\d{2}-\d{2})\)/,
   NEGATIVE_EQUITY: /./,
   LOSS_TWO_YEARS: /./,
   PROFIT_WITHOUT_CASH: /./,

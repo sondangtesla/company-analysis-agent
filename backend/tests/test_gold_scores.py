@@ -82,3 +82,18 @@ def test_currency_mismatch_is_unreliable():
 def test_weights_sum_to_100():
     for weights in config.SCORE_WEIGHTS.values():
         assert sum(weights.values()) == 100
+
+
+def test_suspended_shares_get_no_price_or_risk_score():
+    flat = {**MKT, "return_1m": 0.0, "return_3m": 0.0, "return_1y": 0.0, "volatility_30d": 0.0,
+            "max_drawdown_90d": 0.0, "flags": [{"code": "TRADING_SUSPENDED", "severity": "HIGH", "message": "x"}]}
+    s = gs.compute_score(FIN, flat, "Strategic Partnership")
+    assert s["price_score"] is None and s["risk_score"] is None
+    assert s["total_score"] == 100 and set(s["inputs"]["weights_used"]) == {"profitability", "leverage", "cash_flow"}
+    assert s["data_coverage"] < config.SCORE_MIN_COVERAGE and s["reliable"] is False
+
+
+def test_other_market_flags_keep_the_price_scores():
+    s = gs.compute_score(FIN, {**MKT, "flags": [{"code": "DEEP_DRAWDOWN", "severity": "MEDIUM", "message": "x"}]},
+                         "Strategic Partnership")
+    assert s["price_score"] == 100 and s["risk_score"] == 100

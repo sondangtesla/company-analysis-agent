@@ -94,6 +94,7 @@ ALTMAN_DISTRESS_BELOW: float = 4.15     # below -> DISTRESS_ZONE (HIGH)
 PRICE_SHOCK_RETURN_1M: float = -0.20     # return_1m <= -> PRICE_SHOCK (HIGH)
 DEEP_DRAWDOWN_90D: float = -0.40         # max_drawdown_90d <= -> DEEP_DRAWDOWN (MEDIUM)
 VOLATILITY_SPIKE_RATIO: float = 2.5      # volatility_30d > ratio x one-year median -> VOLATILITY_SPIKE (MEDIUM)
+TRADING_SUSPENDED_DAYS: int = 30         # calendar days without volume -> TRADING_SUSPENDED (HIGH), no price/risk score
 
 # ---------------------------------------------------------------------------
 # Quantitative score (D1.16, decided 2026-12-04). (good anchor -> 100, bad anchor -> 0)
@@ -144,8 +145,8 @@ BAND_NEEDS_ATTENTION_MIN: float = 50.0
 # Calculation versions stored on every gold row
 # ---------------------------------------------------------------------------
 CALC_VERSION_FIN: str = "fin-v2"          # v2: Altman Z'' (D1.20)
-CALC_VERSION_MKT: str = "mkt-v2"          # v2: beta and relative signals (D1.22, D1.23)
-CALC_VERSION_SCORE: str = "score-v1"
+CALC_VERSION_MKT: str = "mkt-v3"          # v3: TRADING_SUSPENDED flag
+CALC_VERSION_SCORE: str = "score-v2"      # v2: no price/risk score while suspended
 
 # ---------------------------------------------------------------------------
 # OpenAI (insight embeddings only; the agents run in n8n)

@@ -172,16 +172,24 @@ def _ratio_as_dict(row: Optional[dict[str, Any]]) -> Optional[dict[str, Any]]:
     return out
 
 
+def score_targets(stored_version: Optional[str], current_version: str, new_market: list[dict[str, Any]],
+                  all_market: list[dict[str, Any]], last_session: date) -> list[dict[str, Any]]:
+    """Market rows to score: every new date; only the latest on the first scoring or after a rule change."""
+    if stored_version is None:
+        return all_market[-1:] if all_market else [{"as_of_date": last_session}]
+    if stored_version != current_version:
+        return new_market or all_market[-1:]
+    return new_market
+
+
 def _score_step(conn, ticker: str, purpose: str, latest_annual: Optional[dict[str, Any]],
                 new_market: list[dict[str, Any]], all_market: list[dict[str, Any]], last_session: date) -> int:
-    """Score every new market date; on the first scoring only the latest date (fundamentals are current)."""
-    has_scores = conn.execute(
-        "select 1 from gold.quant_scores where ticker = %s limit 1", (ticker,)
-    ).fetchone() is not None
-    if has_scores:
-        targets = new_market
-    else:
-        targets = all_market[-1:] if all_market else [{"as_of_date": last_session}]
+    """Store the scores of the dates chosen by `score_targets`; return how many were written."""
+    stored = conn.execute(
+        "select calc_version from gold.quant_scores where ticker = %s order by as_of_date desc limit 1", (ticker,)
+    ).fetchone()
+    targets = score_targets(stored["calc_version"] if stored else None, config.CALC_VERSION_SCORE,
+                            new_market, all_market, last_session)
     if not targets:
         return 0
     mismatch = silver_statements.currency_mismatch(conn, ticker)
