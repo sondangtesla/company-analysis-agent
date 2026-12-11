@@ -305,6 +305,62 @@ function FindingList({ title, findings }: { title: string; findings: Finding[] }
   );
 }
 
+type DocumentReport = NonNullable<ReviewItemReport["document_analysis"]>;
+
+/** Which part of the report the model read. Only present when the file was cut. */
+function PageSelectionNote({ selection }: { selection: NonNullable<DocumentReport["page_selection"]> }) {
+  const name = (section: string) => r.l3.selectionSection[section] ?? section;
+  const cut = selection.sections_cut ?? [];
+  return (
+    <div className="rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
+      <p>{r.l3.pagesAnalysed(selection.page_map.length, selection.total_pages)}</p>
+      {selection.sections_missing.length > 0 && (
+        <p>
+          {r.l3.sectionsMissing}: {selection.sections_missing.map(name).join(", ")}
+        </p>
+      )}
+      {cut.length > 0 && (
+        <p>
+          {r.l3.sectionsCut}: {cut.map((c) => r.l3.sectionCut(name(c.section), c.included, c.pages)).join(", ")}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Checklist({ entries }: { entries: DocumentReport["analyst_checklist"] }) {
+  return (
+    <div className="space-y-2">
+      <div className="text-xs text-muted-foreground">{r.l3.checklist}</div>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{r.l3.checklistItem}</TableHead>
+            <TableHead>{r.l3.checklistAnswer}</TableHead>
+            <TableHead>{r.l3.page}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {entries.map((entry) => (
+            <TableRow key={entry.item} className="align-top">
+              <TableCell className="min-w-40 whitespace-normal font-medium">
+                {r.l3.checklistLabel[entry.item] ?? entry.item}
+              </TableCell>
+              <TableCell className="min-w-72 whitespace-normal">
+                {entry.status === "found" ? entry.summary : <ToneBadge tone="neutral">{r.l3.notFound}</ToneBadge>}
+                {entry.status === "not_found" && entry.summary && (
+                  <p className="mt-1 text-muted-foreground">{entry.summary}</p>
+                )}
+              </TableCell>
+              <TableCell title={entry.section ?? undefined}>{entry.page_number ?? t.common.notAvailable}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
 export function DocumentBlock({ item }: { item: ReviewItemReport }) {
   const doc = item.document_analysis;
   if (!doc) return <p className="text-sm text-muted-foreground">{r.l3.empty}</p>;
@@ -327,6 +383,7 @@ export function DocumentBlock({ item }: { item: ReviewItemReport }) {
           </Link>
         </p>
       )}
+      {doc.page_selection?.trimmed && <PageSelectionNote selection={doc.page_selection} />}
       <p className="text-xs text-muted-foreground">{r.l3.citationNote}</p>
       <div className="space-y-2">
         <div className="text-xs text-muted-foreground">{r.l3.figures}</div>
@@ -377,6 +434,7 @@ export function DocumentBlock({ item }: { item: ReviewItemReport }) {
           <Page page={doc.going_concern.page_number} />
         </div>
       </div>
+      {doc.analyst_checklist.length > 0 && <Checklist entries={doc.analyst_checklist} />}
       <FindingList title={r.l3.disclosedRisks} findings={doc.disclosed_risks} />
       <FindingList title={r.l3.narrative} findings={doc.narrative_vs_numbers} />
       <FindingList title={r.l3.newInsights} findings={doc.new_insights} />

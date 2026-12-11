@@ -116,6 +116,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/documents/outline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Document Outline */
+        post: operations["document_outline_documents_outline_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/select-pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Document Select Pages */
+        post: operations["document_select_pages_documents_select_pages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reviews": {
         parameters: {
             query?: never;
@@ -206,6 +240,46 @@ export interface paths {
          * @description Reuse the stored L3 result when the same PDF was analysed before (D4.22); `reused` false otherwise.
          */
         post: operations["post_document_reuse_reviews_items__review_id__document_analysis_reuse_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reviews/items/{review_id}/document-approval-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Document Approval Request
+         * @description C2 records a file that needs approval; `approved` true means it may be sent whole now.
+         */
+        post: operations["post_document_approval_request_reviews_items__review_id__document_approval_request_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reviews/items/{review_id}/document-approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Document Approval
+         * @description Report page: approve (starts the follow-up workflow) or decline.
+         */
+        post: operations["post_document_approval_reviews_items__review_id__document_approval_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -605,6 +679,8 @@ export interface components {
             } | null;
             /** Digest Html */
             digest_html?: string | null;
+            /** Email Kind */
+            email_kind?: ("decision_digest" | "document_alert") | null;
         };
         /** BatchItem */
         BatchItem: {
@@ -670,6 +746,8 @@ export interface components {
             completed_at?: string | null;
             /** Report Url */
             report_url: string;
+            /** Document Approval Status */
+            document_approval_status?: ("pending" | "running" | "done" | "failed" | "declined" | "closed") | null;
         };
         /** BatchStatusIn */
         BatchStatusIn: {
@@ -754,6 +832,41 @@ export interface components {
             status: "open" | "in_review" | "closed";
             /** Review Id */
             review_id?: string | null;
+        };
+        /** ChecklistEntry */
+        ChecklistEntry: {
+            /** Item */
+            item: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "found" | "not_found";
+            /** Summary */
+            summary?: string | null;
+            /** Page Number */
+            page_number?: number | null;
+            /** Section */
+            section?: string | null;
+        };
+        /** ChecklistItemIn */
+        ChecklistItemIn: {
+            /**
+             * Item
+             * @enum {string}
+             */
+            item: "operating_cash_flow" | "debt_due_12m" | "covenant_breach" | "contingencies_litigation" | "related_party" | "concentration" | "subsequent_events";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "found" | "not_found";
+            /** Summary */
+            summary?: string | null;
+            /** Page Number */
+            page_number?: number | null;
+            /** Section */
+            section?: string | null;
         };
         /** CompanyDetail */
         CompanyDetail: {
@@ -963,6 +1076,10 @@ export interface components {
             figure_checks: components["schemas"]["FigureCheckIn"][];
             auditor_opinion: components["schemas"]["AuditorOpinionIn"];
             going_concern: components["schemas"]["GoingConcernIn"];
+            /** Analyst Checklist */
+            analyst_checklist: components["schemas"]["ChecklistItemIn"][];
+            /** @description Added by n8n when pages were selected */
+            page_selection?: components["schemas"]["PageSelectionIn"] | null;
             /** Notebook Url */
             notebook_url?: string | null;
             /** Report File Name */
@@ -989,6 +1106,83 @@ export interface components {
             figure_checks: components["schemas"]["FigureCheck"][];
             auditor_opinion: components["schemas"]["AuditorOpinion"];
             going_concern: components["schemas"]["GoingConcern"];
+            /**
+             * Analyst Checklist
+             * @default []
+             */
+            analyst_checklist: components["schemas"]["ChecklistEntry"][];
+            page_selection?: components["schemas"]["PageSelectionReport"] | null;
+        };
+        /**
+         * DocumentApproval
+         * @description A file the page selection cannot handle, waiting for or answered by the analyst.
+         */
+        DocumentApproval: {
+            /** File Name */
+            file_name: string;
+            /** Page Count */
+            page_count: number;
+            /** Size Bytes */
+            size_bytes: number;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "no_statements" | "no_notes" | "notes_truncated";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "running" | "done" | "failed" | "declined" | "closed";
+            /**
+             * Requested At
+             * Format: date-time
+             */
+            requested_at: string;
+            /** Approved At */
+            approved_at?: string | null;
+            /** Previous Risk Level */
+            previous_risk_level?: ("LOW" | "MEDIUM" | "HIGH") | null;
+            /** Previous Recommendation */
+            previous_recommendation?: string | null;
+            /** Estimated Tokens */
+            estimated_tokens: number;
+            /**
+             * Quota Left
+             * @description Approved whole files left this calendar month (UTC+7)
+             */
+            quota_left: number;
+            /** Can Approve */
+            can_approve: boolean;
+            /** Can Decline */
+            can_decline: boolean;
+        };
+        /**
+         * DocumentApprovalIn
+         * @description The analyst's answer on the report page.
+         */
+        DocumentApprovalIn: {
+            /** Approve */
+            approve: boolean;
+        };
+        /**
+         * DocumentApprovalRequestIn
+         * @description C2 asks to send a file whole that the page selection cannot handle.
+         */
+        DocumentApprovalRequestIn: {
+            /** File Md5 */
+            file_md5: string;
+            /** File Name */
+            file_name: string;
+            /** Page Count */
+            page_count: number;
+            /** Size Bytes */
+            size_bytes: number;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "no_statements" | "no_notes" | "notes_truncated";
         };
         /** DocumentFinding */
         DocumentFinding: {
@@ -1166,6 +1360,11 @@ export interface components {
             /** Page Number */
             page_number?: number | null;
         };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
+        };
         /** HealthResponse */
         HealthResponse: {
             /** Status */
@@ -1335,6 +1534,46 @@ export interface components {
             relative_volatility?: string | null;
             /** Relative Drawdown 90D */
             relative_drawdown_90d?: string | null;
+        };
+        /**
+         * PageSelectionIn
+         * @description How the attached file was cut from the report: written by POST /documents/select-pages, not by a model, so
+         *     n8n may pass that response on as it is (other fields are ignored).
+         */
+        PageSelectionIn: {
+            /**
+             * Page Map
+             * @description Original page of each page of the attached file
+             */
+            page_map: number[];
+            /** Total Pages */
+            total_pages: number;
+            /** Sections Found */
+            sections_found?: string[];
+            /** Sections Missing */
+            sections_missing?: string[];
+            /** Sections Cut */
+            sections_cut?: components["schemas"]["SectionCutIn"][];
+            /** Trimmed */
+            trimmed: boolean;
+        };
+        /** PageSelectionReport */
+        PageSelectionReport: {
+            /** Page Map */
+            page_map: number[];
+            /** Total Pages */
+            total_pages: number;
+            /** Sections Found */
+            sections_found: string[];
+            /** Sections Missing */
+            sections_missing: string[];
+            /**
+             * Sections Cut
+             * @default []
+             */
+            sections_cut: components["schemas"]["SectionCut"][];
+            /** Trimmed */
+            trimmed: boolean;
         };
         /** PipelineRunRequest */
         PipelineRunRequest: {
@@ -1684,6 +1923,25 @@ export interface components {
             /** Events */
             events: components["schemas"]["ItemEvent"][];
             relationship_assessment?: components["schemas"]["RelationshipContext"] | null;
+            document_approval?: components["schemas"]["DocumentApproval"] | null;
+        };
+        /** SectionCut */
+        SectionCut: {
+            /** Section */
+            section: string;
+            /** Included */
+            included: number;
+            /** Pages */
+            pages: number;
+        };
+        /** SectionCutIn */
+        SectionCutIn: {
+            /** Section */
+            section: string;
+            /** Included */
+            included: number;
+            /** Pages */
+            pages: number;
         };
         /** StoredArticle */
         StoredArticle: {
@@ -1750,6 +2008,19 @@ export interface components {
             trigger_reason?: string | null;
             /** Events */
             events?: string[] | null;
+        };
+        /** ValidationError */
+        ValidationError: {
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+            /** Input */
+            input?: unknown;
+            /** Context */
+            ctx?: Record<string, never>;
         };
         /** WatchlistEntry */
         WatchlistEntry: {
@@ -2558,6 +2829,78 @@ export interface operations {
             };
         };
     };
+    document_outline_documents_outline_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Webhook-Secret"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/pdf": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    document_select_pages_documents_select_pages_post: {
+        parameters: {
+            query?: {
+                choices?: string;
+            };
+            header?: {
+                "X-Webhook-Secret"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/pdf": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_reviews_reviews_get: {
         parameters: {
             query?: {
@@ -3060,6 +3403,208 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["DocumentReuseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    post_document_approval_request_reviews_items__review_id__document_approval_request_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Webhook-Secret"?: string | null;
+            };
+            path: {
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentApprovalRequestIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    post_document_approval_reviews_items__review_id__document_approval_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentApprovalIn"];
             };
         };
         responses: {

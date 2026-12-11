@@ -17,6 +17,7 @@ from typing import Any, Optional
 
 import config
 from db import jsonable
+from document_approvals import UNRESOLVED
 
 JAKARTA = ZoneInfo("Asia/Jakarta")
 RISK_ORDER = {"HIGH": 0, "MEDIUM": 1, "LOW": 2}
@@ -41,10 +42,14 @@ def build_payload(conn, batch_id) -> dict[str, Any]:
                          (batch_id,)).fetchone()
     items = conn.execute(
         """select i.review_id, i.ticker, w.company_name, i.review_type, i.modules, i.status, i.ai_risk_level,
-                  i.ai_recommendation, i.report, i.error_message, i.final_decision
-           from review.items i join ops.watchlist w using (ticker) where i.batch_id = %s order by i.ticker""",
+                  i.ai_recommendation, i.report, i.error_message, i.final_decision,
+                  d.status as document_status, d.file_name, d.page_count
+           from review.items i join ops.watchlist w using (ticker)
+           left join lateral (select status, file_name, page_count from review.document_approvals a
+                              where a.review_id = i.review_id order by a.requested_at desc limit 1) d on true
+           where i.batch_id = %s order by i.ticker""",
         (batch_id,)).fetchall()
-    needs, fyi, failed = [], [], []
+    needs, fyi, failed, documents = [], [], [], []
     for item in items:
         url = f"{config.DASHBOARD_BASE_URL}/reports/{item['review_id']}"
         if item["status"] != "completed":
@@ -60,12 +65,21 @@ def build_payload(conn, batch_id) -> dict[str, Any]:
                "recommended_conditions": report.get("recommended_conditions") or [],
                "total_score": gold.get("total_score"), "band": gold.get("band"),
                "headline": report.get("headline"), "key_changes": report.get("key_changes") or [],
-               "final_decision": item["final_decision"], "report_url": url}
+               "final_decision": item["final_decision"], "report_url": url,
+               "document_declined": item["document_status"] in ("declined", "closed")}
         (fyi if is_fyi(row) else needs).append(row)
+        if item["document_status"] in UNRESOLVED and item["final_decision"] is None:
+            documents.append({"ticker": item["ticker"], "status": item["document_status"],
+                              "file_name": item["file_name"], "page_count": item["page_count"], "report_url": url})
     needs.sort(key=lambda r: (RISK_ORDER.get(r["risk_level"], 9), r["ticker"]))
+    recipient, subject = config.DIGEST_RECIPIENT, _subject(needs, fyi)
+    if documents:                       # the decision email waits; the analyst is told first
+        recipient = config.ANALYST_RECIPIENT or config.DIGEST_RECIPIENT
+        subject = "Perlu persetujuan analis: dokumen " + ", ".join(_short(d["ticker"]) for d in documents)
     return jsonable({"batch_id": batch["batch_id"], "created_at": batch["created_at"], "status": batch["status"],
-                     "recipient": config.DIGEST_RECIPIENT or None,
-                     "subject": _subject(needs, fyi),
+                     "email_kind": "document_alert" if documents else "decision_digest", "documents": documents,
+                     "recipient": recipient or None,
+                     "subject": subject,
                      "decide_url": f"{config.DASHBOARD_BASE_URL}/batches/{batch['batch_id']}/decide",
                      "needs_decision": needs, "fyi": fyi, "failed": failed,
                      "automation_note": AUTOMATION_NOTE})
@@ -141,6 +155,10 @@ def _slip(row: dict[str, Any]) -> str:
     if row["headline"]:
         parts.append(f'<p style="margin:10px 0 0;font-size:15px;line-height:1.5;color:{INK};">'
                      f'{escape(row["headline"])}</p>')
+    if row.get("document_declined"):
+        used = " dan ".join(m for m in row["modules"] if m != "L3") or "data kuantitatif"
+        parts.append(f'<p style="margin:12px 0 0;font-size:14px;line-height:1.5;color:{INK};">'
+                     f'<strong>Dokumen tidak dipakai: rekomendasi ini hanya dari {escape(used)}.</strong></p>')
     if row["key_changes"]:
         parts.append(_list("Perubahan utama", row["key_changes"][:4]))
     if row["recommended_conditions"]:
@@ -174,6 +192,57 @@ def _button(url: str, label: str) -> str:
             f'<td style="background:{ACTION};border-radius:4px;">'
             f'<a href="{escape(url, quote=True)}" style="display:inline-block;padding:13px 22px;font-family:{FONT};'
             f'font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;">{escape(label)}</a></td></tr></table>')
+
+
+def _document_line(document: dict[str, Any]) -> str:
+    state = {"pending": "menunggu persetujuan", "running": "sedang dianalisis",
+             "failed": "analisis setelah disetujui gagal; coba lagi atau tolak"}[document["status"]]
+    return (f'<strong>{escape(_short(document["ticker"]))}</strong>: {escape(document["file_name"])}, '
+            f'{document["page_count"]} halaman, {state}.')
+
+
+def render_alert(payload: dict[str, Any]) -> str:
+    """The analyst's email: one solid red box; the decision email follows after every document is answered."""
+    red = RISK_COLOR["HIGH"]
+    rows = "".join(
+        f'<p style="margin:16px 0 8px;font-size:15px;line-height:1.5;color:#ffffff;">{_document_line(d)}</p>'
+        f'<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>'
+        f'<td bgcolor="#ffffff" style="background:#ffffff;border-radius:4px;">'
+        f'<a href="{escape(d["report_url"], quote=True)}" style="display:inline-block;padding:11px 20px;'
+        f'font-size:15px;font-weight:700;color:{red};text-decoration:none;">'
+        f'Tinjau dokumen {escape(_short(d["ticker"]))}</a></td></tr></table>' for d in payload["documents"])
+    body = (
+        f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">'
+        f'<tr><td bgcolor="{red}" style="background:{red};border-radius:6px;padding:26px 24px;font-family:{FONT};'
+        f'color:#ffffff;">'
+        f'<h1 style="margin:0;font-size:24px;line-height:1.25;font-weight:700;color:#ffffff;">'
+        f'&#9888; Perlu persetujuan analis</h1>{rows}'
+        f'<p style="margin:20px 0 0;font-size:14px;line-height:1.5;color:#ffffff;">'
+        f'Email keputusan ditahan sampai semua dokumen dijawab.</p></td></tr></table>'
+        f'<p style="margin:20px 0 0;font-family:{FONT};font-size:12px;line-height:1.5;color:{MUTED};">'
+        f'Batch {escape(str(payload["batch_id"])[:8])}, dibuat {_date(payload["created_at"])}.</p>'
+    )
+    return _document(payload["subject"], body)
+
+
+def render_email(payload: dict[str, Any]) -> str:
+    return render_alert(payload) if payload.get("email_kind") == "document_alert" else render_html(payload)
+
+
+def _document(subject: str, body: str) -> str:
+    return (
+        '<!DOCTYPE html>\n<html lang="id">\n<head>\n<meta charset="utf-8">\n'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+        '<meta name="color-scheme" content="light">\n'
+        f'<title>{escape(subject)}</title>\n</head>\n'
+        f'<body style="margin:0;padding:0;background:{PAPER};">\n'
+        f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:{PAPER};">'
+        f'<tr><td align="center" style="padding:32px 12px;">\n'
+        f'<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" '
+        f'style="width:100%;max-width:600px;"><tr><td style="text-align:left;">\n'
+        + body
+        + "\n</td></tr></table>\n</td></tr></table>\n</body>\n</html>\n"
+    )
 
 
 def render_html(payload: dict[str, Any]) -> str:
@@ -223,16 +292,4 @@ def render_html(payload: dict[str, Any]) -> str:
     body.append(f'<p style="margin:32px 0 0;padding-top:16px;border-top:1px solid {RULE};font-family:{FONT};'
                 f'font-size:12px;line-height:1.5;color:{MUTED};">{escape(payload["automation_note"])}</p>')
 
-    return (
-        '<!DOCTYPE html>\n<html lang="id">\n<head>\n<meta charset="utf-8">\n'
-        '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
-        '<meta name="color-scheme" content="light">\n'
-        f'<title>{escape(payload["subject"])}</title>\n</head>\n'
-        f'<body style="margin:0;padding:0;background:{PAPER};">\n'
-        f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:{PAPER};">'
-        f'<tr><td align="center" style="padding:32px 12px;">\n'
-        f'<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" '
-        f'style="width:100%;max-width:600px;"><tr><td style="text-align:left;">\n'
-        + "\n".join(body)
-        + "\n</td></tr></table>\n</td></tr></table>\n</body>\n</html>\n"
-    )
+    return _document(payload["subject"], "\n".join(body))

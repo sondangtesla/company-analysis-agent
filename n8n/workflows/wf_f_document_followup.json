@@ -1,0 +1,969 @@
+{
+  "name": "WF-F Document follow-up",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "document-followup",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "88cc2702-f7ee-512b-92e1-8d1ec4eee457",
+      "name": "Follow-up webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "iEyhtKjY6jUwamgR",
+          "name": "FastAPI secret"
+        }
+      },
+      "webhookId": "b575f320-3596-5b4e-bc28-3b79d6619ac6"
+    },
+    {
+      "parameters": {
+        "url": "={{ $env.FASTAPI_BASE_URL }}/reviews/items/{{ $('Follow-up webhook').first().json.body.review_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "9dc5fa2a-0ad2-58e6-8dd9-833c41110c2a",
+      "name": "Get review",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        224,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "iEyhtKjY6jUwamgR",
+          "name": "FastAPI secret"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "66e3489d-4e4c-57be-b3d4-34b7c180b1a8",
+              "name": "review_id",
+              "value": "={{ $json.review_id }}",
+              "type": "string"
+            },
+            {
+              "id": "2b9969b2-5614-50c6-a94b-802070c26e8f",
+              "name": "ticker",
+              "value": "={{ $json.ticker }}",
+              "type": "string"
+            },
+            {
+              "id": "cb2b901f-e8a3-575b-b82b-c69214fb7812",
+              "name": "company_name",
+              "value": "={{ $json.company_name }}",
+              "type": "string"
+            },
+            {
+              "id": "ade303b9-4890-5f15-a20a-04a38469b44f",
+              "name": "review_type",
+              "value": "={{ $json.review_type }}",
+              "type": "string"
+            },
+            {
+              "id": "f058324c-aae2-57e0-a912-c659c4e2b9ff",
+              "name": "evaluation_purpose",
+              "value": "={{ $json.evaluation_purpose }}",
+              "type": "string"
+            },
+            {
+              "id": "404e60da-101c-5e90-aeb2-730a45af36c9",
+              "name": "deal_value",
+              "value": "={{ $json.deal_value }}",
+              "type": "number"
+            },
+            {
+              "id": "5f099cfc-64dc-5203-a877-5ad1f08bad56",
+              "name": "trigger_reason",
+              "value": "={{ $json.trigger_reason }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "20d85acf-289b-55a5-abe0-b63cb27aefef",
+      "name": "Review",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        672,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "urE4nt0szc4EB01V",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/urE4nt0szc4EB01V",
+          "cachedResultName": "C2 Document analysis"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "review_id": "={{ $('Review').first().json.review_id }}",
+            "ticker": "={{ $('Review').first().json.ticker }}",
+            "company_name": "={{ $('Review').first().json.company_name }}",
+            "review_type": "={{ $('Review').first().json.review_type }}",
+            "evaluation_purpose": "={{ $('Review').first().json.evaluation_purpose }}",
+            "deal_value": "={{ $('Review').first().json.deal_value }}",
+            "trigger_reason": "={{ $('Review').first().json.trigger_reason }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "review_id",
+              "displayName": "review_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "ticker",
+              "displayName": "ticker",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "company_name",
+              "displayName": "company_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "review_type",
+              "displayName": "review_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "evaluation_purpose",
+              "displayName": "evaluation_purpose",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "deal_value",
+              "displayName": "deal_value",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "trigger_reason",
+              "displayName": "trigger_reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "94a1fb71-45c4-5a43-8190-983ccc957f0a",
+      "name": "Run C2",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        896,
+        300
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "372eace9-34e2-5897-8a5d-452032ed2fa1",
+                    "leftValue": "={{ $json.status }}",
+                    "rightValue": "stored",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  },
+                  {
+                    "id": "de8dd34f-722f-5f30-af60-d3b2806cb4ec",
+                    "leftValue": "={{ $json.status }}",
+                    "rightValue": "reused",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "or"
+              },
+              "renameOutput": true,
+              "outputKey": "stored or reused"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "898e99b3-b6ea-5f47-803d-2e00affe5547",
+                    "leftValue": "={{ $json.status }}",
+                    "rightValue": "failed",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  },
+                  {
+                    "id": "599fd930-08ef-5610-b07a-26fee5c3133f",
+                    "leftValue": "={{ $json.status }}",
+                    "rightValue": "awaiting_approval",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "or"
+              },
+              "renameOutput": true,
+              "outputKey": "failed or awaiting_approval"
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "no result"
+        }
+      },
+      "id": "5fdf762b-24f1-56c1-bf91-ced62399fd1c",
+      "name": "Document added?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1120,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "pbd7P82AVWVrZ7M3",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/pbd7P82AVWVrZ7M3",
+          "cachedResultName": "C3 Synthesis"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "review_id": "={{ $('Review').first().json.review_id }}",
+            "ticker": "={{ $('Review').first().json.ticker }}",
+            "company_name": "={{ $('Review').first().json.company_name }}",
+            "review_type": "={{ $('Review').first().json.review_type }}",
+            "evaluation_purpose": "={{ $('Review').first().json.evaluation_purpose }}",
+            "deal_value": "={{ $('Review').first().json.deal_value }}",
+            "trigger_reason": "={{ $('Review').first().json.trigger_reason }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "review_id",
+              "displayName": "review_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "ticker",
+              "displayName": "ticker",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "company_name",
+              "displayName": "company_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "review_type",
+              "displayName": "review_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "evaluation_purpose",
+              "displayName": "evaluation_purpose",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "deal_value",
+              "displayName": "deal_value",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "trigger_reason",
+              "displayName": "trigger_reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "0b0c51d6-045e-597f-8bfa-22c71fa9eb20",
+      "name": "Run C3",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1344,
+        200
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b69ef06a-7782-5fcb-9aaf-f71243eb5ce3",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "4b3a43c7-e62c-578e-82c3-e5a9c2db104f",
+      "name": "C3 returned?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1568,
+        200
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "68f8d6a5-7936-5fa1-8ea1-aa9b8dd04406",
+      "name": "Finished",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1792,
+        200
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "51dafe7a-73e4-583a-bcf5-2dd7a625fb99",
+      "name": "Already recorded",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1344,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL }}/reviews/items/{{ $('Follow-up webhook').first().json.body.review_id }}/failure",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ error_message: ('Document follow-up failed: ' + ($json.error?.message ?? $json.error ?? 'a step returned no result')).slice(0, 3500), step: 'document_analysis' }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "d6fed598-142f-58c1-af84-2e4a61490257",
+      "name": "POST failure",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1568,
+        560
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "iEyhtKjY6jUwamgR",
+          "name": "FastAPI secret"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "2c2d2ebf-0b72-5cdc-8c7b-f7c7e22e8372",
+              "leftValue": "={{ $('Follow-up webhook').first().json.body.action }}",
+              "rightValue": "decline",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "e396d2a7-a09e-5003-9970-06ec4d727625",
+      "name": "Declined?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $env.FASTAPI_BASE_URL }}/reviews/{{ $('Get review').first().json.batch_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "519a3912-0134-5e0f-980d-6313e6625160",
+      "name": "Batch",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1792,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "iEyhtKjY6jUwamgR",
+          "name": "FastAPI secret"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "5d22beaf-3fea-5e38-b94a-e3fb432967a0",
+                    "leftValue": "={{ $json.status }}",
+                    "rightValue": "awaiting_decision",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  },
+                  {
+                    "id": "7385d945-2d42-5590-b9c9-7d8444441c4a",
+                    "leftValue": "={{ $json.email_kind }}",
+                    "rightValue": "decision_digest",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  },
+                  {
+                    "id": "ae902253-a9c8-5cd2-b116-0cc0fa08ce1c",
+                    "leftValue": "={{ $json.email_sent_at ?? '' }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "string",
+                      "operation": "empty",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "decision email"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "2dc66681-8c6d-566e-a310-8b69c04dbe89",
+                    "leftValue": "={{ $json.status }}",
+                    "rightValue": "awaiting_decision",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  },
+                  {
+                    "id": "7f1d5914-acb8-5769-9c45-ddea7b171a01",
+                    "leftValue": "={{ $json.email_kind }}",
+                    "rightValue": "document_alert",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  },
+                  {
+                    "id": "08e06884-afd7-5efa-b481-02017f9591d9",
+                    "leftValue": "={{ ['pending', 'failed'].includes($json.items.find(i => i.review_id === $('Get review').first().json.review_id)?.document_approval_status) }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "analyst alert"
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "445ae8b5-43fc-506d-a83d-072c9d74f22d",
+      "name": "Which email?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        2016,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "987013fe-d67a-5701-8ae9-5d358cc7d7bd",
+              "name": "subject",
+              "value": "={{ $json.digest.subject }}",
+              "type": "string"
+            },
+            {
+              "id": "da8c4f11-f606-5522-8445-962a28e5a9dc",
+              "name": "html",
+              "value": "={{ $json.digest_html }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "45742a49-493f-5de7-aa22-242a8e6137c2",
+      "name": "Email",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL }}/reviews/{{ $('Batch').first().json.batch_id }}/email-sent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "7509288f-59e2-595c-acfc-4babd0b20957",
+      "name": "POST email-sent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2464,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "iEyhtKjY6jUwamgR",
+          "name": "FastAPI secret"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Batch').first().json.digest_recipient }}",
+        "subject": "={{ $('Email').first().json.subject }}",
+        "message": "={{ $('Email').first().json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "8c5bb75c-3191-5e56-ae74-db7ec5ac8f85",
+      "name": "Send email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2688,
+        300
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "3RI6nLX1j0sXTvl8",
+          "name": "Gmail account"
+        }
+      },
+      "webhookId": "948992de-469c-500b-bfba-ef9d33e4d740"
+    }
+  ],
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Jakarta"
+  },
+  "connections": {
+    "Follow-up webhook": {
+      "main": [
+        [
+          {
+            "node": "Get review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get review": {
+      "main": [
+        [
+          {
+            "node": "Declined?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "POST failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Review": {
+      "main": [
+        [
+          {
+            "node": "Run C2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run C2": {
+      "main": [
+        [
+          {
+            "node": "Document added?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "POST failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Document added?": {
+      "main": [
+        [
+          {
+            "node": "Run C3",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Already recorded",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "POST failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run C3": {
+      "main": [
+        [
+          {
+            "node": "C3 returned?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "POST failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "C3 returned?": {
+      "main": [
+        [
+          {
+            "node": "Finished",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "POST failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Declined?": {
+      "main": [
+        [
+          {
+            "node": "Batch",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Finished": {
+      "main": [
+        [
+          {
+            "node": "Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Already recorded": {
+      "main": [
+        [
+          {
+            "node": "Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST failure": {
+      "main": [
+        [
+          {
+            "node": "Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Batch": {
+      "main": [
+        [
+          {
+            "node": "Which email?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Which email?": {
+      "main": [
+        [
+          {
+            "node": "Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email": {
+      "main": [
+        [
+          {
+            "node": "POST email-sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST email-sent": {
+      "main": [
+        [
+          {
+            "node": "Send email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

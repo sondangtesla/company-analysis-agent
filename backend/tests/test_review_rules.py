@@ -145,6 +145,28 @@ def test_fyi_rule():
     assert not digest.is_fyi({"review_type": "candidate", "recommendation": "PROCEED", "risk_level": "LOW"})
 
 
+def test_analyst_alert_is_a_solid_red_box():
+    payload = {**digest_payload(), "email_kind": "document_alert", "documents": [
+        {"ticker": "WIKA.JK", "status": "pending", "file_name": "SR <2025>.pdf", "page_count": 340,
+         "report_url": "http://localhost:3000/reports/abc"},
+        {"ticker": "GOTO.JK", "status": "failed", "file_name": "x.pdf", "page_count": 200,
+         "report_url": "http://localhost:3000/reports/def"}]}
+    html = digest.render_email(payload)
+    assert 'bgcolor="#b42318"' in html and "background:#b42318" in html and "color:#ffffff" in html
+    assert "Perlu persetujuan analis" in html and "Email keputusan ditahan" in html
+    assert "SR &lt;2025&gt;.pdf" in html and "340 halaman" in html and "analisis setelah disetujui gagal" in html
+    assert 'href="http://localhost:3000/reports/abc"' in html and "Tinjau dokumen WIKA" in html
+    assert "Rekomendasi AI" not in html                      # the alert is not the decision email
+
+
+def test_decision_email_states_a_declined_document():
+    payload = digest_payload()
+    payload["needs_decision"][0].update(document_declined=True, modules=["L1", "L2", "L3"])
+    html = digest.render_email(payload)
+    assert html.count("Dokumen tidak dipakai: rekomendasi ini hanya dari L1 dan L2.") == 1
+    assert "Perlu persetujuan analis" not in html
+
+
 def test_digest_html_snapshot():
     html = digest.render_html(digest_payload())
     assert "DER &gt; 2 &lt;naik&gt;" in html and "<naik>" not in html

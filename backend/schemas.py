@@ -453,6 +453,20 @@ class DocumentReuseIn(StrictModel):
     report_file_name: Optional[str] = None
 
 
+class DocumentApprovalRequestIn(StrictModel):
+    """C2 asks to send a file whole that the page selection cannot handle."""
+    file_md5: str = Field(..., min_length=1, max_length=64)
+    file_name: str = Field(..., min_length=1)
+    page_count: int = Field(..., ge=1)
+    size_bytes: int = Field(..., ge=1)
+    reason: Literal["no_statements", "no_notes", "notes_truncated"]
+
+
+class DocumentApprovalIn(StrictModel):
+    """The analyst's answer on the report page."""
+    approve: bool
+
+
 class ChapterChoice(StrictModel):
     """A chapter of the annual report chosen by the model from the table of contents (printed page numbers)."""
     key: Literal["risk_management", "mda"]
@@ -472,6 +486,50 @@ class SelectionChoices(StrictModel):
     notes: list[int] = Field(default_factory=list, description="Numbers of the notes to the financial statements")
 
 
+# The questions every L3 analysis answers, in the order the report shows them.
+CHECKLIST_ITEMS = ("operating_cash_flow", "debt_due_12m", "covenant_breach", "contingencies_litigation",
+                   "related_party", "concentration", "subsequent_events")
+
+
+class ChecklistItemIn(StrictModel):
+    item: Literal[CHECKLIST_ITEMS]
+    status: Literal["found", "not_found"]
+    summary: Optional[str] = None
+    page_number: Optional[int] = Field(None, ge=1)
+    section: Optional[str] = None
+
+    @model_validator(mode="after")
+    def _pages(self) -> "ChecklistItemIn":
+        _page_rule(self.status == "not_found", self.page_number, f"analyst_checklist[{self.item}]")
+        if self.status == "found" and not (self.summary or "").strip():
+            raise ValueError(f"analyst_checklist[{self.item}]: summary is required when status is 'found'")
+        return self
+
+
+class SectionCutIn(BaseModel):
+    section: str
+    included: int = Field(..., ge=0)
+    pages: int = Field(..., ge=1)
+
+
+class PageSelectionIn(BaseModel):
+    """How the attached file was cut from the report: written by POST /documents/select-pages, not by a model, so
+    n8n may pass that response on as it is (other fields are ignored)."""
+    page_map: list[int] = Field(..., min_length=1, description="Original page of each page of the attached file")
+    total_pages: int = Field(..., ge=1)
+    sections_found: list[str] = Field(default_factory=list)
+    sections_missing: list[str] = Field(default_factory=list)
+    sections_cut: list[SectionCutIn] = Field(default_factory=list)
+    trimmed: bool
+
+    @model_validator(mode="after")
+    def _map(self) -> "PageSelectionIn":
+        pages = self.page_map
+        if pages[0] < 1 or pages[-1] > self.total_pages or any(a >= b for a, b in zip(pages, pages[1:])):
+            raise ValueError("page_map must hold increasing page numbers between 1 and total_pages")
+        return self
+
+
 class DocumentAnalysisOut(StrictModel):
     fiscal_year: int = Field(..., ge=2000, le=2100)
     disclosed_risks: list[L3Finding] = Field(..., min_length=1, description="(a)")
@@ -480,6 +538,8 @@ class DocumentAnalysisOut(StrictModel):
     figure_checks: list[FigureCheckIn] = Field(..., min_length=3, max_length=3)
     auditor_opinion: AuditorOpinionIn
     going_concern: GoingConcernIn
+    analyst_checklist: list[ChecklistItemIn]
+    page_selection: Optional[PageSelectionIn] = Field(None, description="Added by n8n when pages were selected")
     notebook_url: Optional[str] = None
     report_file_name: Optional[str] = None
     report_file_md5: Optional[str] = Field(None, description="Drive md5Checksum of the analysed PDF (D4.22)")
@@ -495,6 +555,8 @@ class DocumentAnalysisOut(StrictModel):
         metrics = sorted(f.metric for f in self.figure_checks)
         if metrics != ["net_income", "revenue", "total_assets"]:
             raise ValueError("figure_checks must contain revenue, net_income and total_assets exactly once")
+        if sorted(row.item for row in self.analyst_checklist) != sorted(CHECKLIST_ITEMS):
+            raise ValueError(f"analyst_checklist must contain each of {', '.join(CHECKLIST_ITEMS)} exactly once")
         return self
 
 

@@ -7,7 +7,8 @@ from datetime import date, datetime
 import pytest
 from pydantic import ValidationError
 
-from schemas import (AssessmentOut, DecisionIn, DocumentAnalysisOut, RelationshipAssessmentRowIn,
+import reviews
+from schemas import (CHECKLIST_ITEMS, AssessmentOut, DecisionIn, DocumentAnalysisOut, RelationshipAssessmentRowIn,
                      WebResearchOut)
 
 
@@ -138,6 +139,17 @@ def finding(page=12, not_found=False):
             "not_found": not_found}
 
 
+def checklist():
+    rows = [{"item": item, "status": "not_found"} for item in CHECKLIST_ITEMS]
+    rows[0] = {"item": CHECKLIST_ITEMS[0], "status": "found", "summary": "Arus kas operasi positif.", "page_number": 2}
+    return rows
+
+
+def selection(**overrides):
+    return {"page_map": [100, 110, 250], "total_pages": 400, "sections_found": ["statements"],
+            "sections_missing": ["mda"], "sections_cut": [], "trimmed": True, **overrides}
+
+
 def document(**overrides):
     base = {"fiscal_year": 2025, "disclosed_risks": [finding()], "narrative_vs_numbers": [finding(None, True)],
             "new_insights": [finding(40)],
@@ -145,7 +157,8 @@ def document(**overrides):
                               {"metric": "net_income", "report_value": -1.2e12, "page_number": 6},
                               {"metric": "total_assets", "not_found": True}],
             "auditor_opinion": {"opinion": "unqualified", "auditor": "KAP X", "page_number": 3},
-            "going_concern": {"doubt": "no"}, "notebook_url": "", "report_file_name": "EXCL_AR_2025.pdf"}
+            "going_concern": {"doubt": "no"}, "analyst_checklist": checklist(),
+            "notebook_url": "", "report_file_name": "EXCL_AR_2025.pdf"}
     return {**base, **overrides}
 
 
@@ -184,6 +197,58 @@ def test_auditor_and_going_concern_pages():
 def test_empty_section_rejected():
     with pytest.raises(ValidationError):
         DocumentAnalysisOut.model_validate(document(new_insights=[]))
+
+
+def test_checklist_needs_every_item_once():
+    rows = checklist()
+    for wrong in (rows[:-1], rows[:-1] + [rows[0]]):
+        with pytest.raises(ValidationError, match="exactly once"):
+            DocumentAnalysisOut.model_validate(document(analyst_checklist=wrong))
+
+
+@pytest.mark.parametrize("change, message", [
+    ({"status": "found", "summary": "Ada"}, "page_number is required"),
+    ({"status": "found", "page_number": 4}, "summary is required"),
+    ({"status": "not_found", "page_number": 4}, "must be empty"),
+])
+def test_checklist_page_rules(change, message):
+    rows = checklist()
+    rows[1] = {"item": CHECKLIST_ITEMS[1], **change}
+    with pytest.raises(ValidationError, match=message):
+        DocumentAnalysisOut.model_validate(document(analyst_checklist=rows))
+
+
+def pages_payload(page=2, **overrides):
+    base = {"disclosed_risks": [{"page_number": page}], "narrative_vs_numbers": [], "new_insights": [],
+            "analyst_checklist": [{"page_number": None}], "figure_checks": [{"page_number": 1}],
+            "auditor_opinion": {"page_number": 3}, "going_concern": {"page_number": None}}
+    return {**base, **overrides}
+
+
+def test_remap_pages_to_original_numbers():
+    payload = pages_payload()
+    reviews.remap_pages(payload, [100, 110, 250])
+    assert payload["disclosed_risks"][0]["page_number"] == 110
+    assert payload["figure_checks"][0]["page_number"] == 100
+    assert payload["auditor_opinion"]["page_number"] == 250
+    assert payload["analyst_checklist"][0]["page_number"] is None
+
+
+def test_remap_names_the_field_with_a_page_outside_the_file():
+    with pytest.raises(reviews.Invalid) as error:
+        reviews.remap_pages(pages_payload(page=9), [100, 110, 250])
+    assert "disclosed_risks[0]" in str(error.value.detail) and "1-3" in str(error.value.detail)
+
+
+@pytest.mark.parametrize("page_map", [[], [5, 5], [9, 3], [0, 1], [1, 401]])
+def test_page_selection_rejects_a_broken_page_map(page_map):
+    with pytest.raises(ValidationError):
+        DocumentAnalysisOut.model_validate(document(page_selection=selection(page_map=page_map)))
+
+
+def test_page_selection_takes_the_select_pages_response_as_it_is():
+    out = DocumentAnalysisOut.model_validate(document(page_selection=selection(too_big=False, choices_ignored=False)))
+    assert out.page_selection.page_map == [100, 110, 250]
 
 
 # ---------------------------------------------------------------------------

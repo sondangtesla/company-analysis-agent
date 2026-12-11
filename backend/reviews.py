@@ -8,6 +8,8 @@ Lifecycle (D2.1, D2.6):
   n8n execution error    -> `failed` through WF-D (D3.11)
   assessment / failure   -> item `completed` / `failed`; when every item is finished the batch becomes
                             `awaiting_decision` (`failed` when every item failed)
+  document approval      -> a completed item takes document-analysis, assessment and failure again while the
+                            follow-up of an approved file is running (l3_approval_design.md)
   decisions              -> item final decision, watchlist status and dates, events `closed`;
                             the batch becomes `decided` when every completed item has a decision
 """
@@ -23,13 +25,15 @@ import httpx
 import config
 import db
 import digest
+import document_approvals as approvals
 import insights
 import news
 import relationship
 import security
 from db import Jsonb, jsonable
 from pipeline.gold_ratios import ALIASES
-from schemas import (RECOMMENDATIONS, AssessmentOut, BatchStatusIn, DecisionsIn, DocumentAnalysisOut, DocumentReuseIn,
+from schemas import (RECOMMENDATIONS, AssessmentOut, BatchStatusIn, DecisionsIn, DocumentAnalysisOut,
+                     DocumentApprovalIn, DocumentApprovalRequestIn, DocumentReuseIn,
                      ExecutionFailedIn, FailureIn, LlmUsageIn, ReviewItemIn, WebResearchOut, normalize_url)
 from watchlist import normalize_symbol
 
@@ -286,7 +290,9 @@ ITEM_LIST_SQL = """
 select i.review_id, i.ticker, w.company_name, w.evaluation_purpose, w.deal_value, w.report_location,
        i.review_type, i.modules, i.suggested_modules, i.trigger_reason, i.status, i.ai_risk_level,
        i.ai_recommendation, i.final_decision, i.decision_notes, i.decided_by, i.decided_at, i.error_message,
-       i.notebook_url, i.created_at, i.completed_at
+       i.notebook_url, i.created_at, i.completed_at,
+       (select a.status from review.document_approvals a where a.review_id = i.review_id
+        order by a.requested_at desc limit 1) as document_approval_status
 from review.items i join ops.watchlist w using (ticker)
 where i.batch_id = %s order by i.ticker
 """
@@ -314,11 +320,13 @@ def get_batch(batch_id: UUID) -> dict[str, Any]:
         for item in items:
             item["report_url"] = report_url(item["review_id"])
         result = {**batch, "items": items, "digest_recipient": config.DIGEST_RECIPIENT or None,
-                  "digest": None, "digest_html": None}
+                  "digest": None, "digest_html": None, "email_kind": None}
         if batch["status"] in ("awaiting_decision", "decided"):
             payload = digest.build_payload(conn, batch_id)
-            result["digest"] = payload
-            result["digest_html"] = digest.render_html(payload)
+            result["digest"] = payload                      # the email that is due: decision digest or analyst alert
+            result["digest_html"] = digest.render_email(payload)
+            result["digest_recipient"] = payload["recipient"]
+            result["email_kind"] = payload["email_kind"]
     return result
 
 
@@ -335,8 +343,10 @@ def _item(conn, review_id, for_update: bool = False) -> dict[str, Any]:
 
 def get_item(review_id: UUID) -> dict[str, Any]:
     """Full report for the dashboard report page."""
-    with db.connection() as conn:
+    with db.transaction() as conn:
+        approvals.expire_stuck(conn)
         item = _item(conn, review_id)
+        approval = approvals.view(conn, item)
         articles = news.review_articles(conn, review_id)
         stored_insights = conn.execute(
             """select insight_id, module, finding, why_it_matters, source_url, article_id, page_number, published_at,
@@ -349,7 +359,7 @@ def get_item(review_id: UUID) -> dict[str, Any]:
     item.pop("batch_status", None)
     gold = (item.get("report") or {}).get("gold") or gold_numbers(item.get("gold_snapshot"))
     return {**item, "gold": gold, "report_url": report_url(review_id), "articles": articles, "insights": stored_insights,
-            "events": events, "relationship_assessment": assessment}
+            "events": events, "relationship_assessment": assessment, "document_approval": approval}
 
 
 # ---------------------------------------------------------------------------
@@ -375,6 +385,7 @@ def _fail_batch(conn, batch_id, message: str, execution_id: Optional[str] = None
 
 def _expire_overdue(conn) -> list[UUID]:
     """D3.8: a batch still processing REVIEW_TIMEOUT_MINUTES after its first status report is marked failed."""
+    approvals.expire_stuck(conn)
     rows = conn.execute(
         """select batch_id from review.batches
            where status = any(%s) and processing_started_at < now() - make_interval(mins => %s)
@@ -476,8 +487,13 @@ def cancel_batch(batch_id: UUID) -> dict[str, Any]:
 
 
 def mark_email_sent(batch_id: UUID) -> dict[str, Any]:
-    """D3.10: WF-C reports that it is sending the digest; recorded each time it is (re)sent."""
+    """D3.10: WF-C reports that it is sending the digest; recorded each time it is (re)sent. While a document is
+    open the email is the analyst alert, which is not recorded."""
     with db.transaction() as conn:
+        if approvals.open_documents(conn, batch_id):
+            row = conn.execute("select batch_id, status, email_sent_at from review.batches where batch_id = %s",
+                               (batch_id,)).fetchone()
+            return dict(row)
         row = conn.execute(
             """update review.batches set email_sent_at = now() where batch_id = %s and status = 'awaiting_decision'
                returning batch_id, status, email_sent_at""", (batch_id,)).fetchone()
@@ -489,11 +505,21 @@ def mark_email_sent(batch_id: UUID) -> dict[str, Any]:
     return dict(row)
 
 
-def _check_writable(item: dict, module: Optional[str] = None) -> None:
-    if item["batch_status"] not in RUNNING_BATCH:
-        raise Conflict(f"Batch is {item['batch_status']}; review item {item['review_id']} cannot change")
-    if item["status"] not in ("pending", "running"):
-        raise Conflict(f"Review item {item['review_id']} is already {item['status']}")
+def _followup(conn, item: dict) -> Optional[dict[str, Any]]:
+    """The approval whose follow-up may still write to this completed item, if any."""
+    if item["status"] != "completed" or item["batch_status"] != "awaiting_decision" or item["final_decision"]:
+        return None
+    approvals.expire_stuck(conn)
+    row = approvals.current(conn, item["review_id"])
+    return row if row and row["status"] == "running" else None
+
+
+def _check_writable(item: dict, module: Optional[str] = None, followup: Optional[dict] = None) -> None:
+    if followup is None:
+        if item["batch_status"] not in RUNNING_BATCH:
+            raise Conflict(f"Batch is {item['batch_status']}; review item {item['review_id']} cannot change")
+        if item["status"] not in ("pending", "running"):
+            raise Conflict(f"Review item {item['review_id']} is already {item['status']}")
     if module and module not in item["modules"]:
         raise Conflict(f"Module {module} was not selected for review item {item['review_id']} "
                        f"(modules: {', '.join(item['modules'])})")
@@ -598,36 +624,54 @@ def figure_comparison(report_value: Optional[float], yf_value: Optional[float]) 
             "matches": abs(diff) <= config.FIGURE_MATCH_TOLERANCE}
 
 
-def store_document_analysis(review_id: UUID, out: DocumentAnalysisOut) -> dict[str, Any]:
-    with db.connection() as conn:
-        item = _item(conn, review_id)
-    _check_writable(item, "L3")
-    ticker = item["ticker"]
+def remap_pages(payload: dict[str, Any], page_map: list[int]) -> None:
+    """Cited pages count within the attached file; store them as pages of the original report."""
+    cited = [(f"{key}[{i}]", row) for key in ("disclosed_risks", "narrative_vs_numbers", "new_insights",
+                                              "analyst_checklist", "figure_checks")
+             for i, row in enumerate(payload[key])]
+    cited += [(key, payload[key]) for key in ("auditor_opinion", "going_concern")]
+    outside = [f"{name}.page_number {row['page_number']}" for name, row in cited
+               if row.get("page_number") is not None and not 1 <= row["page_number"] <= len(page_map)]
+    if outside:
+        raise Invalid(f"Outside the attached file (pages 1-{len(page_map)}): {'; '.join(outside)}")
+    for _, row in cited:
+        if row.get("page_number") is not None:
+            row["page_number"] = page_map[row["page_number"] - 1]
 
-    found = [(section, f) for section in ("disclosed_risks", "narrative_vs_numbers", "new_insights")
-             for f in getattr(out, section) if not f.not_found]
-    vectors, tokens = insights.embed([insights.insight_text(f.finding, f.why_it_matters) for _, f in found])
+
+def store_document_analysis(review_id: UUID, out: DocumentAnalysisOut) -> dict[str, Any]:
+    with db.transaction() as conn:
+        item = _item(conn, review_id)
+        _check_writable(item, "L3", _followup(conn, item))
+    ticker = item["ticker"]
+    payload = out.model_dump(mode="json", exclude={"llm_usage", "notebook_url", "report_file_name", "report_file_md5"})
+    if out.page_selection:                       # before any paid call: a wrong page is answered with 422
+        remap_pages(payload, out.page_selection.page_map)
+
+    found = [f for section in ("disclosed_risks", "narrative_vs_numbers", "new_insights")
+             for f in payload[section] if not f["not_found"]]
+    vectors, tokens = insights.embed([insights.insight_text(f["finding"], f["why_it_matters"]) for f in found])
     usage = _entries(out.llm_usage)
     if tokens:
         usage.append(usage_entry("embedding", "embedding", config.OPENAI_EMBEDDING_MODEL, tokens, 0))
 
     with db.transaction() as conn:
         item = _item(conn, review_id, for_update=True)
-        _check_writable(item, "L3")
+        followup = _followup(conn, item)
+        _check_writable(item, "L3", followup)
         figures = _yfinance_figures(conn, ticker, out.fiscal_year)
-        payload = out.model_dump(mode="json", exclude={"llm_usage", "notebook_url", "report_file_name",
-                                                         "report_file_md5"})
         for check in payload["figure_checks"]:
             check.update(figure_comparison(check["report_value"], figures[check["metric"]]))
-        rows = [{"finding": f.finding, "why_it_matters": f.why_it_matters, "page_number": f.page_number,
-                 "source_url": None} for _, f in found]
+        rows = [{"finding": f["finding"], "why_it_matters": f["why_it_matters"], "page_number": f["page_number"],
+                 "source_url": None} for f in found]
+        conn.execute("delete from rag.insights where review_id = %s and module = 'L3'", (review_id,))   # a retry
         stored = insights.store(conn, review_id, ticker, "L3", rows, vectors)
         conn.execute(
             """update review.items set document_analysis = %s, document_analysis_error = null, notebook_url = %s, report_file_name = %s,
-                   report_file_md5 = %s, document_analysis_reused_from = null, status = 'running', llm_usage = %s
+                   report_file_md5 = %s, document_analysis_reused_from = null, status = %s, llm_usage = %s
                where review_id = %s""",
             (Jsonb(payload), out.notebook_url, out.report_file_name, out.report_file_md5,
-             Jsonb(merge_usage(item["llm_usage"], usage)), review_id))
+             "completed" if followup else "running", Jsonb(merge_usage(item["llm_usage"], usage)), review_id))
     return jsonable({"review_id": review_id, "status": "stored", "insights_stored": stored,
                      "figure_checks": payload["figure_checks"]})
 
@@ -639,11 +683,13 @@ def reuse_document_analysis(review_id: UUID, body: DocumentReuseIn) -> dict[str,
     """D4.22: copy the stored L3 result of an earlier review of the same ticker and the same PDF (md5)."""
     with db.transaction() as conn:
         item = _item(conn, review_id, for_update=True)
-        _check_writable(item, "L3")
+        followup = _followup(conn, item)
+        _check_writable(item, "L3", followup)
         source = conn.execute(
             """select review_id, document_analysis, notebook_url, report_file_name, document_analysis_reused_from
                from review.items
                where ticker = %s and report_file_md5 = %s and document_analysis is not null and review_id <> %s
+                     and document_analysis ? 'analyst_checklist'
                order by created_at desc limit 1""",
             (item["ticker"], body.report_file_md5, review_id)).fetchone()
         if source is None:
@@ -652,9 +698,10 @@ def reuse_document_analysis(review_id: UUID, body: DocumentReuseIn) -> dict[str,
         conn.execute(
             """update review.items set document_analysis = %s, document_analysis_error = null, notebook_url = %s,
                    report_file_name = %s, report_file_md5 = %s, document_analysis_reused_from = %s,
-                   status = 'running' where review_id = %s""",
+                   status = %s where review_id = %s""",
             (Jsonb(source["document_analysis"]), source["notebook_url"],
-             body.report_file_name or source["report_file_name"], body.report_file_md5, origin, review_id))
+             body.report_file_name or source["report_file_name"], body.report_file_md5, origin,
+             "completed" if followup else "running", review_id))
     return jsonable({"review_id": review_id, "reused": True, "reused_from": origin,
                      "notebook_url": source["notebook_url"]})
 
@@ -662,7 +709,8 @@ def reuse_document_analysis(review_id: UUID, body: DocumentReuseIn) -> dict[str,
 def store_assessment(review_id: UUID, out: AssessmentOut) -> dict[str, Any]:
     with db.transaction() as conn:
         item = _item(conn, review_id, for_update=True)
-        _check_writable(item)
+        followup = _followup(conn, item)
+        _check_writable(item, followup=followup)
         mismatches = []
         if normalize_symbol(out.ticker) != item["ticker"]:
             mismatches.append(f"ticker is {item['ticker']}, got {out.ticker}")
@@ -679,7 +727,14 @@ def store_assessment(review_id: UUID, out: AssessmentOut) -> dict[str, Any]:
         if "L2" in item["modules"] and item["web_research"] is None:
             raise Conflict("L2 was selected but no web-research output is stored yet")
         if "L3" in item["modules"] and item["document_analysis"] is None:
-            if item["document_analysis_error"]:
+            request = approvals.current(conn, review_id)
+            waiting = {"pending": approvals.GAP_PENDING, "declined": approvals.GAP_DECLINED}.get(
+                request["status"] if request else None)
+            if followup:
+                raise Conflict("The approved document has no document-analysis output yet")
+            if waiting:
+                gaps.append(waiting)
+            elif item["document_analysis_error"]:
                 gaps.append(f"Annual report analysis failed: {item['document_analysis_error']}")
             elif item["report_location"]:
                 raise Conflict("L3 was selected but no document-analysis output is stored yet")
@@ -699,6 +754,8 @@ def store_assessment(review_id: UUID, out: AssessmentOut) -> dict[str, Any]:
                where review_id = %s""",
             (Jsonb(report), out.risk_level, out.recommendation,
              Jsonb(merge_usage(item["llm_usage"], _entries(out.llm_usage))), review_id))
+        if followup:
+            approvals.set_status(conn, review_id, followup["file_md5"], "done")
         batch_status = _complete_batch_if_done(conn, item["batch_id"])
     return jsonable({"review_id": review_id, "status": "completed", "batch_id": item["batch_id"],
                      "batch_status": batch_status, "report_url": report_url(review_id)})
@@ -710,10 +767,19 @@ L3_STEP = "document_analysis"
 def store_failure(review_id: UUID, body: FailureIn) -> dict[str, Any]:
     with db.transaction() as conn:
         item = _item(conn, review_id, for_update=True)
-        _check_writable(item)
+        followup = _followup(conn, item)
+        _check_writable(item, followup=followup)
         message = f"[{body.step}] {body.error_message}" if body.step else body.error_message
         if body.attempts is not None:
             message += f" (after {body.attempts} attempts)"
+        if followup:                          # the first conclusion stays; the analyst may try again
+            approvals.set_status(conn, review_id, followup["file_md5"], "failed")
+            approvals.set_gap(conn, review_id, approvals.GAP_FAILED)
+            conn.execute("update review.items set llm_usage = %s where review_id = %s",
+                         (Jsonb(merge_usage(item["llm_usage"], _entries(body.llm_usage))), review_id))
+            logger.warning("Follow-up of review %s failed: %s", review_id, message)
+            return jsonable({"review_id": review_id, "status": item["status"], "batch_id": item["batch_id"],
+                             "batch_status": item["batch_status"], "followup_failed": True})
         if body.step == L3_STEP and "L3" in item["modules"]:
             # D4.21: an L3 failure is a diligence gap, not a failed review; the synthesis still runs.
             conn.execute("""update review.items set document_analysis_error = %s, llm_usage = %s
@@ -770,6 +836,89 @@ def module_results(review_id: UUID) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 # Decisions (D2.4, D2.5, D2.6, D2.11, D2.12)
 # ---------------------------------------------------------------------------
+def request_document_approval(review_id: UUID, body: DocumentApprovalRequestIn) -> dict[str, Any]:
+    """C2, before anything leaves for the model: `approved` true only for the file the analyst approved."""
+    with db.transaction() as conn:
+        item = _item(conn, review_id, for_update=True)
+        followup = _followup(conn, item)
+        if followup and followup["file_md5"] == body.file_md5:
+            return jsonable({"review_id": review_id, "approved": True})
+        _check_writable(item, "L3", followup)
+        row = approvals.current(conn, review_id)
+        if row and row["file_md5"] == body.file_md5 and row["status"] == "declined":
+            return jsonable({"review_id": review_id, "approved": False})
+        conn.execute("""update review.document_approvals set status = 'closed'
+                        where review_id = %s and status in ('pending', 'running', 'failed')""", (review_id,))
+        conn.execute(
+            """insert into review.document_approvals (review_id, file_md5, file_name, page_count, size_bytes, reason)
+               values (%s, %s, %s, %s, %s, %s)
+               on conflict (review_id, file_md5) do update set file_name = excluded.file_name,
+                   page_count = excluded.page_count, size_bytes = excluded.size_bytes, reason = excluded.reason,
+                   status = 'pending', requested_at = clock_timestamp()""",
+            (review_id, body.file_md5, body.file_name, body.page_count, body.size_bytes, body.reason))
+        if followup:                          # the file in the folder changed after the approval
+            approvals.set_gap(conn, review_id, approvals.GAP_PENDING)
+    return jsonable({"review_id": review_id, "approved": False})
+
+
+def answer_document_approval(review_id: UUID, body: DocumentApprovalIn) -> dict[str, Any]:
+    """The analyst's answer; both tell the follow-up workflow, which sends the email that is then due."""
+    with db.transaction() as conn:
+        conn.execute("select pg_advisory_xact_lock(hashtext('review.document_approvals'))")   # the allowance
+        item = _item(conn, review_id, for_update=True)
+        approvals.expire_stuck(conn)
+        row = approvals.current(conn, review_id)
+        if row is None:
+            raise NotFound(f"Review item {review_id} has no document waiting for approval")
+        if item["status"] != "completed":
+            raise Conflict(f"Review item {review_id} is {item['status']}; approval needs a completed review")
+        used = approvals.approved_this_month(conn) if body.approve else set()
+        problem = approvals.refusal(row["status"], item["batch_status"], item["final_decision"] is not None, used,
+                                    row["file_md5"], config.L3_WHOLE_FILE_QUOTA)
+        if problem:
+            raise Conflict(problem)
+        if not body.approve:
+            approvals.set_status(conn, review_id, row["file_md5"], "declined")
+            approvals.set_gap(conn, review_id, approvals.GAP_DECLINED)
+        else:
+            conn.execute("""update review.document_approvals set status = 'running', approved_at = now(),
+                                previous_risk_level = %s, previous_recommendation = %s
+                            where review_id = %s and file_md5 = %s""",
+                         (item["ai_risk_level"], item["ai_recommendation"], review_id, row["file_md5"]))
+            approvals.set_gap(conn, review_id, approvals.GAP_RUNNING)
+
+    if not body.approve:                                    # n8n sends the email that is now due
+        error = _call_followup(review_id, "decline")
+        if error:
+            logger.warning("Email after declining review %s not started: %s", review_id, error)
+        return jsonable({"review_id": review_id, "status": "declined", "warning": error})
+    error = _call_followup(review_id, "approve", row["file_md5"])   # after the commit: n8n calls back at once
+    if error is None:
+        return jsonable({"review_id": review_id, "status": "running", "warning": None})
+    with db.transaction() as conn:
+        # nothing was sent, so this attempt does not use the allowance
+        conn.execute("""update review.document_approvals set status = 'failed', approved_at = %s
+                        where review_id = %s and file_md5 = %s and status = 'running'""",
+                     (row["approved_at"], review_id, row["file_md5"]))
+        approvals.set_gap(conn, review_id, approvals.GAP_FAILED)
+    logger.warning("Follow-up of review %s not started: %s", review_id, error)
+    return jsonable({"review_id": review_id, "status": "failed", "warning": error})
+
+
+def _call_followup(review_id: UUID, action: str, file_md5: Optional[str] = None) -> Optional[str]:
+    if not config.N8N_FOLLOWUP_WEBHOOK_URL:
+        return "N8N_FOLLOWUP_WEBHOOK_URL is not configured"
+    try:
+        body = {"review_id": str(review_id), "action": action}
+        if file_md5:
+            body["approved_file_md5"] = file_md5
+        httpx.post(config.N8N_FOLLOWUP_WEBHOOK_URL, json=body,
+                   headers=security.outbound_headers(), timeout=config.N8N_WEBHOOK_TIMEOUT).raise_for_status()
+    except httpx.HTTPError as exc:
+        return f"n8n webhook call failed: {type(exc).__name__}: {exc}"
+    return None
+
+
 def record_decisions(batch_id: UUID, body: DecisionsIn) -> dict[str, Any]:
     decided_by = body.decided_by or config.DIGEST_RECIPIENT or None
     with db.transaction() as conn:
@@ -779,7 +928,9 @@ def record_decisions(batch_id: UUID, body: DecisionsIn) -> dict[str, Any]:
             raise NotFound(f"Batch {batch_id} not found")
         if batch["status"] != "awaiting_decision":
             raise Conflict(f"Batch {batch_id} is {batch['status']}; decisions need status awaiting_decision")
-        items = conn.execute("select * from review.items where batch_id = %s", (batch_id,)).fetchall()
+        items = conn.execute("select * from review.items where batch_id = %s for update", (batch_id,)).fetchall()
+        approvals.expire_stuck(conn)
+        waiting = approvals.open_documents(conn, batch_id)
         by_id = {i["review_id"]: i for i in items}
         by_ticker = {i["ticker"]: i for i in items}
 
@@ -794,6 +945,9 @@ def record_decisions(batch_id: UUID, body: DecisionsIn) -> dict[str, Any]:
                 errors.append(f"decisions[{n}]: {item['ticker']} appears twice")
             elif item["status"] != "completed":
                 errors.append(f"decisions[{n}]: {item['ticker']} is {item['status']} and cannot be decided")
+            elif item["review_id"] in waiting:
+                errors.append(f"decisions[{n}]: {item['ticker']} waits for its document ({waiting[item['review_id']]}); "
+                              f"approve or decline it on the report page first")
             elif item["final_decision"] is not None:
                 errors.append(f"decisions[{n}]: {item['ticker']} was already decided ({item['final_decision']})")
             elif decision.final_decision not in RECOMMENDATIONS[item["review_type"]]:

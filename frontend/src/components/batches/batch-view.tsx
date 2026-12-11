@@ -119,7 +119,11 @@ export function BatchView({ batchId }: { batchId: string }) {
         <dt className="text-muted-foreground">{d.processingStarted}</dt>
         <dd>{formatDateTime(data.processing_started_at)}</dd>
         <dt className="text-muted-foreground">{d.emailSent}</dt>
-        <dd>{formatDateTime(data.email_sent_at)}</dd>
+        <dd>
+          {!data.email_sent_at && data.email_kind === "document_alert"
+            ? d.emailHeld
+            : formatDateTime(data.email_sent_at)}
+        </dd>
         <dt className="text-muted-foreground">{d.decidedAt}</dt>
         <dd>{formatDateTime(data.decided_at)}</dd>
         <dt className="text-muted-foreground">{d.recipient}</dt>

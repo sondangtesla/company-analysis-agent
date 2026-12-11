@@ -160,12 +160,14 @@ EMBEDDING_DIMENSIONS: int = 1536
 # ---------------------------------------------------------------------------
 N8N_REVIEW_WEBHOOK_URL: str = _env("N8N_REVIEW_WEBHOOK_URL")
 N8N_WEBHOOK_TIMEOUT: float = float(_env("N8N_WEBHOOK_TIMEOUT", "10"))
+N8N_FOLLOWUP_WEBHOOK_URL: str = _env("N8N_FOLLOWUP_WEBHOOK_URL")  # adds an approved document to a review
 # n8n public API, used to stop the WF-C execution of a cancelled batch (D4.20).
 N8N_API_BASE_URL: str = _env("N8N_API_BASE_URL", "http://n8n:5678/api/v1").rstrip("/")
 N8N_API_KEY: str = _env("N8N_API_KEY")
 WEBHOOK_SHARED_SECRET: str = _env("WEBHOOK_SHARED_SECRET")
 WEBHOOK_SECRET_HEADER: str = "X-Webhook-Secret"
 DIGEST_RECIPIENT: str = _env("DIGEST_RECIPIENT")
+ANALYST_RECIPIENT: str = _env("ANALYST_RECIPIENT")          # empty: the digest recipient
 DASHBOARD_BASE_URL: str = _env("DASHBOARD_BASE_URL", "http://localhost:3000").rstrip("/")
 
 # ---------------------------------------------------------------------------
@@ -192,6 +194,8 @@ REVIEW_TIMEOUT_MINUTES: int = int(_env("REVIEW_TIMEOUT_MINUTES") or "60")  # pro
 L3_PAGE_CAP: int = int(_env("L3_PAGE_CAP") or "120")  # reports of at most this many pages are not cut
 L3_CUT_PAGE_CAP: int = int(_env("L3_CUT_PAGE_CAP") or "300")  # most pages of a cut report sent to Gemini
 L3_MAX_FILE_BYTES: int = int(_env("L3_MAX_FILE_MB") or "25") * 1_000_000  # largest file sent to Gemini
+L3_WHOLE_FILE_QUOTA: int = int(_env("L3_WHOLE_FILE_QUOTA") or "3")  # approved whole files per month
+DOCUMENT_FOLLOWUP_TIMEOUT_MINUTES: int = 15  # after this a running follow-up counts as failed
 
 # ---------------------------------------------------------------------------
 # API

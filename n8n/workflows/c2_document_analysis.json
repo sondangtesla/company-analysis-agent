@@ -1,518 +1,5 @@
 {
-  "active": true,
-  "connections": {
-    "When called by WF-C": {
-      "main": [
-        [
-          {
-            "node": "Has review_id?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "get_review_context": {
-      "main": [
-        [
-          {
-            "node": "get_module_results",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Input error",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "get_module_results": {
-      "main": [
-        [
-          {
-            "node": "Context",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Input error",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Context": {
-      "main": [
-        [
-          {
-            "node": "Location type",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Location type": {
-      "main": [
-        [
-          {
-            "node": "Return no report",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Newest PDF in folder",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "File metadata",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Input error",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Newest PDF in folder": {
-      "main": [
-        [
-          {
-            "node": "PDF found?",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Input error",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "PDF found?": {
-      "main": [
-        [
-          {
-            "node": "Report file",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Input error",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "File metadata": {
-      "main": [
-        [
-          {
-            "node": "Report file",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Input error",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Report file": {
-      "main": [
-        [
-          {
-            "node": "Has checksum?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Create notebook": {
-      "main": [
-        [
-          {
-            "node": "Notebook link",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Notebook link": {
-      "main": [
-        [
-          {
-            "node": "Download PDF",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Download PDF": {
-      "main": [
-        [
-          {
-            "node": "Upload PDF to notebook",
-            "type": "main",
-            "index": 0
-          },
-          {
-            "node": "First attempt",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Input error",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "First attempt": {
-      "main": [
-        [
-          {
-            "node": "Build prompt",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Build prompt": {
-      "main": [
-        [
-          {
-            "node": "Analyze report",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Analyze report": {
-      "main": [
-        [
-          {
-            "node": "Read output",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Transient Gemini error?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Read output": {
-      "main": [
-        [
-          {
-            "node": "Build body",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Build body": {
-      "main": [
-        [
-          {
-            "node": "POST document-analysis",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "POST document-analysis": {
-      "main": [
-        [
-          {
-            "node": "Result",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Result": {
-      "main": [
-        [
-          {
-            "node": "Notebook created?",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Attempts left?",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Validation failed",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Notebook created?": {
-      "main": [
-        [
-          {
-            "node": "Add findings to notebook",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Return stored",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Add findings to notebook": {
-      "main": [
-        [
-          {
-            "node": "Return stored",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Attempts left?": {
-      "main": [
-        [
-          {
-            "node": "Next attempt",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Validation failed",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Next attempt": {
-      "main": [
-        [
-          {
-            "node": "Build prompt",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Validation failed": {
-      "main": [
-        [
-          {
-            "node": "POST failure",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Gemini error": {
-      "main": [
-        [
-          {
-            "node": "POST failure",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Input error": {
-      "main": [
-        [
-          {
-            "node": "POST failure",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "POST failure": {
-      "main": [
-        [
-          {
-            "node": "Return failed",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Has review_id?": {
-      "main": [
-        [
-          {
-            "node": "get_review_context",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "no review_id",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Transient Gemini error?": {
-      "main": [
-        [
-          {
-            "node": "Wait 60 s",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Gemini error",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Wait 60 s": {
-      "main": [
-        [
-          {
-            "node": "Next Gemini round",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Next Gemini round": {
-      "main": [
-        [
-          {
-            "node": "Build prompt",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Has checksum?": {
-      "main": [
-        [
-          {
-            "node": "Reuse stored analysis",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Create notebook",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Reuse stored analysis": {
-      "main": [
-        [
-          {
-            "node": "Reused?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Reused?": {
-      "main": [
-        [
-          {
-            "node": "Return reused",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Create notebook",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    }
-  },
-  "id": "urE4nt0szc4EB01V",
-  "meta": {
-    "templateCredsSetupCompleted": true
-  },
   "name": "C2 Document analysis",
-  "nodeGroups": [],
   "nodes": [
     {
       "parameters": {
@@ -987,7 +474,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        3328,
+        6608,
         496
       ],
       "credentials": {
@@ -1029,7 +516,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        3568,
+        6848,
         496
       ]
     },
@@ -1103,7 +590,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        4048,
+        7328,
         272
       ],
       "credentials": {
@@ -1145,7 +632,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        4048,
+        7568,
         496
       ]
     },
@@ -1156,13 +643,13 @@
             {
               "id": "6b403faf-3235-4323-9faa-804fed224b0b",
               "name": "prompt",
-              "value": "={{ `You are a financial due-diligence analyst. You read the attached annual report of an Indonesian listed company and answer fixed questions. Every statement must be supported by the report; you never invent figures, pages or facts.\\n\\nPAGE NUMBERS\\n- page_number = the page of the PDF file as counted by a PDF viewer (first page of the file = 1), NOT the number printed on the page. Use the page where the statement or figure actually appears.\\n- section = the heading of the part of the report (e.g. \"Laporan Auditor Independen\", \"Analisis dan Pembahasan Manajemen\", \"Catatan 25 - Pinjaman Bank\").\\n- If the report does not contain the information, set \"not_found\": true and leave page_number out. A \"not found\" answer is correct and expected; a guessed page is a serious error.\\n\\nQUESTIONS\\n(a) disclosed_risks: Which risks seen in the news themes and in the quantitative data (flags, weak scores, market signals) does the report already disclose (risk-management chapter, notes, contingencies)? One finding per risk: what the report says, or \"not_found\": true with a finding that states the risk is not disclosed.\\n(b) narrative_vs_numbers: Does management's narrative (letters, MD&A) contradict the financial statements? Name each claim and the numbers that support or contradict it. If you find no contradiction, give one finding that says so, citing the pages you compared.\\n(c) new_insights: What does the report reveal that neither the quantitative data nor the news showed? E.g. related-party transactions, covenant breaches, contingent liabilities, concentration of customers or suppliers, ownership changes, subsequent events. 1 to 5 findings.\\n- Each finding: \"finding\" (what the report says), \"why_it_matters\" (for the relationship, calibrated by review type, evaluation purpose and deal value), page_number, section.\\n\\nFIGURE CHECKS (exactly three, one per metric)\\n- revenue: total revenue (\"Pendapatan\" / \"Penjualan\" / \"Pendapatan usaha\") of the fiscal year in the consolidated statement of profit or loss.\\n- net_income: profit for the year attributable to owners of the parent (\"Laba (rugi) tahun berjalan yang dapat diatribusikan kepada pemilik entitas induk\"); a loss is negative.\\n- total_assets: \"Jumlah aset\" at the end of the fiscal year in the consolidated statement of financial position.\\n- report_value = the FULL amount in IDR. Statements are often \"dalam jutaan Rupiah\" (millions) or \"dalam miliar\": multiply accordingly (e.g. 15.234.567 in millions = 15234567000000). Use the current fiscal year column, not the comparative year.\\n- If the figure is not in the report or not in IDR, \"not_found\": true and leave report_value and page_number out.\\n\\nAUDITOR'S OPINION (from the independent auditor's report)\\n- opinion: \"unqualified\" (wajar tanpa modifikasian), \"unqualified_with_emphasis\" (wajar tanpa modifikasian with a \"Penekanan suatu hal\" or material-uncertainty paragraph), \"qualified\" (wajar dengan pengecualian), \"adverse\" (tidak wajar), \"disclaimer\" (tidak menyatakan pendapat), or \"not_found\".\\n- auditor: the public accounting firm (KAP) name; page_number: page of the opinion paragraph.\\n\\nGOING CONCERN\\n- doubt: \"yes\" when the auditor or the notes report a material uncertainty about going concern (\"ketidakpastian material terkait kelangsungan usaha\"), \"no\" when the report contains no such statement, \"not_found\" when the auditor's report and the going-concern notes are not in the file.\\n- detail: one sentence; page_number is required for \"yes\".\\n\\nCONTEXT USE\\n- The quantitative data and news below are context only. Do not copy them as report findings; cite the report.\\n- fiscal_year = the year of the financial statements in the report (e.g. 2025).\\n\\nOUTPUT\\n- Write every text field in Bahasa Indonesia.\\n- Return ONLY one JSON object, no Markdown, no comments, exactly these fields:\\n{\\n  \"fiscal_year\": int,\\n  \"disclosed_risks\": [ { \"finding\": str, \"why_it_matters\": str|null, \"page_number\": int|null, \"section\": str|null, \"not_found\": bool } ],\\n  \"narrative_vs_numbers\": [ same shape ],\\n  \"new_insights\": [ same shape ],\\n  \"figure_checks\": [ { \"metric\": \"revenue\"|\"net_income\"|\"total_assets\", \"report_value\": number|null, \"page_number\": int|null, \"not_found\": bool } ],\\n  \"auditor_opinion\": { \"opinion\": str, \"auditor\": str|null, \"page_number\": int|null },\\n  \"going_concern\": { \"doubt\": \"yes\"|\"no\"|\"not_found\", \"detail\": str|null, \"page_number\": int|null }\\n}\\n- Every list needs at least one item. No other fields.\\n\\nCompany: ${$('When called by WF-C').first().json.company_name} (${$('When called by WF-C').first().json.ticker})\\nReview type: ${$('When called by WF-C').first().json.review_type}; evaluation purpose: ${$('When called by WF-C').first().json.evaluation_purpose}; deal value (IDR): ${$('When called by WF-C').first().json.deal_value ?? 'not set'}\\nReport file: ${$('Report file').first().json.file_name}\\n\\nQuantitative data (gold snapshot):\\n${$('Context').first().json.gold_context}\\n\\nNews analysis (L2):\\n${$('Context').first().json.news_context}\\n\\nRead the attached report and return the JSON object.` + ($json.attempt > 1 ? `\\n\\nYour previous output was rejected by the validator. Fix ONLY what the errors describe, keep everything that was valid, and return the full corrected JSON object (no Markdown).\\n\\nErrors:\\n${$json.validation_errors}\\n\\nPrevious output:\\n${$json.previous_output}` : '') }}",
+              "value": "={{ `You are a financial due-diligence analyst. You read the attached annual report or financial statements of an Indonesian listed company and answer fixed questions. Every statement must be supported by the report; you never invent figures, pages or facts.\\n\\nPAGE NUMBERS\\n- page_number = the page of the PDF file as counted by a PDF viewer (first page of the file = 1), NOT the number printed on the page. Use the page where the statement or figure actually appears.\\n- section = the heading of the part of the report (e.g. \"Laporan Auditor Independen\", \"Analisis dan Pembahasan Manajemen\", \"Catatan 25 - Pinjaman Bank\").\\n- If the report does not contain the information, set \"not_found\": true and leave page_number out. A \"not found\" answer is correct and expected; a guessed page is a serious error.\\n\\nPERIOD AND AUDIT STATUS\\n- Read from the file whether it covers a full year or an interim period (quarter, half year, nine months) and whether it is audited.\\n- State this in the first finding of narrative_vs_numbers, e.g. \"Laporan interim sembilan bulan per 30 September 2026, tidak diaudit.\"\\n- Never present interim figures as full-year figures and never annualise them. Say which months revenue and net income cover, and compare them only with the same period of the previous year.\\n\\nQUESTIONS\\n(a) disclosed_risks: Which risks seen in the news themes and in the quantitative data (flags, weak scores, market signals) does the report already disclose (risk-management chapter, notes, contingencies)? One finding per risk: what the report says, or \"not_found\": true with a finding that states the risk is not disclosed.\\n(b) narrative_vs_numbers: Does management's narrative (letters, MD&A) contradict the financial statements? Name each claim and the numbers that support or contradict it. If you find no contradiction, give one finding that says so, citing the pages you compared.\\n(c) new_insights: What does the report reveal that neither the quantitative data nor the news showed? E.g. related-party transactions, covenant breaches, contingent liabilities, concentration of customers or suppliers, ownership changes, subsequent events. 1 to 5 findings.\\n- Each finding: \"finding\" (what the report says), \"why_it_matters\" (for the relationship, calibrated by review type, evaluation purpose and deal value), page_number, section.\\n\\nANALYST CHECKLIST (exactly seven, one per item, even when the answer is \"not found\")\\n- operating_cash_flow: Does the profit turn into cash?\\n- debt_due_12m: What falls due within 12 months, and can it be paid?\\n- covenant_breach: Was a loan covenant breached or waived?\\n- contingencies_litigation: Are there contingent liabilities, court cases or guarantees?\\n- related_party: What flows to related parties?\\n- concentration: Does the business depend on a few customers or suppliers?\\n- subsequent_events: What changed after the reporting date?\\n- status \"found\": \"summary\" answers the question with the figures the report gives, with \"page_number\" and \"section\". An answer such as \"no covenant was breached\" counts as found when the report says so.\\n- status \"not_found\": the attached file does not answer it; leave page_number out.\\n\\nFIGURE CHECKS (exactly three, one per metric)\\n- revenue: total revenue (\"Pendapatan\" / \"Penjualan\" / \"Pendapatan usaha\") of the fiscal year in the consolidated statement of profit or loss.\\n- net_income: profit for the year attributable to owners of the parent (\"Laba (rugi) tahun berjalan yang dapat diatribusikan kepada pemilik entitas induk\"); a loss is negative.\\n- total_assets: \"Jumlah aset\" at the end of the fiscal year in the consolidated statement of financial position.\\n- report_value = the FULL amount in IDR. Statements are often \"dalam jutaan Rupiah\" (millions) or \"dalam miliar\": multiply accordingly (e.g. 15.234.567 in millions = 15234567000000). Use the current fiscal year column, not the comparative year.\\n- If the figure is not in the report or not in IDR, \"not_found\": true and leave report_value and page_number out.\\n\\nAUDITOR'S OPINION (from the independent auditor's report)\\n- opinion: \"unqualified\" (wajar tanpa modifikasian), \"unqualified_with_emphasis\" (wajar tanpa modifikasian with a \"Penekanan suatu hal\" or material-uncertainty paragraph), \"qualified\" (wajar dengan pengecualian), \"adverse\" (tidak wajar), \"disclaimer\" (tidak menyatakan pendapat), or \"not_found\".\\n- auditor: the public accounting firm (KAP) name; page_number: page of the opinion paragraph.\\n\\nGOING CONCERN\\n- doubt: \"yes\" when the auditor or the notes report a material uncertainty about going concern (\"ketidakpastian material terkait kelangsungan usaha\"), \"no\" when the report contains no such statement, \"not_found\" when the auditor's report and the going-concern notes are not in the file.\\n- detail: one sentence; page_number is required for \"yes\".\\n\\nCONTEXT USE\\n- The quantitative data and news below are context only. Do not copy them as report findings; cite the report.\\n- fiscal_year = the year of the financial statements in the report (e.g. 2025).\\n\\nOUTPUT\\n- Write every text field in Bahasa Indonesia.\\n- Return ONLY one JSON object, no Markdown, no comments, exactly these fields:\\n{\\n  \"fiscal_year\": int,\\n  \"disclosed_risks\": [ { \"finding\": str, \"why_it_matters\": str|null, \"page_number\": int|null, \"section\": str|null, \"not_found\": bool } ],\\n  \"narrative_vs_numbers\": [ same shape ],\\n  \"new_insights\": [ same shape ],\\n  \"figure_checks\": [ { \"metric\": \"revenue\"|\"net_income\"|\"total_assets\", \"report_value\": number|null, \"page_number\": int|null, \"not_found\": bool } ],\\n  \"auditor_opinion\": { \"opinion\": str, \"auditor\": str|null, \"page_number\": int|null },\\n  \"going_concern\": { \"doubt\": \"yes\"|\"no\"|\"not_found\", \"detail\": str|null, \"page_number\": int|null },\\n  \"analyst_checklist\": [ { \"item\": str, \"status\": \"found\"|\"not_found\", \"summary\": str|null, \"page_number\": int|null, \"section\": str|null } ]\\n}\\n- Every list needs at least one item. No other fields.\\n\\nCompany: ${$('When called by WF-C').first().json.company_name} (${$('When called by WF-C').first().json.ticker})\\nReview type: ${$('When called by WF-C').first().json.review_type}; evaluation purpose: ${$('When called by WF-C').first().json.evaluation_purpose}; deal value (IDR): ${$('When called by WF-C').first().json.deal_value ?? 'not set'}\\nReport file: ${$('Report file').first().json.file_name}\\n\\nQuantitative data (gold snapshot):\\n${$('Context').first().json.gold_context}\\n\\nNews analysis (L2):\\n${$('Context').first().json.news_context}\\n\\n${$('Select pages').first().json.trimmed ? 'The attached file is a selection of pages from the report (' + $('Select pages').first().json.page_map.length + ' of ' + $('Select pages').first().json.total_pages + ' pages). page_number counts the pages of the attached file. \"not found\" means not in these pages: never state that the company does not disclose something, say that it was not found in the pages analysed.\\n\\n' : ''}Read the attached report and return the JSON object.` + ($json.attempt > 1 ? `\\n\\nYour previous output was rejected by the validator. Fix ONLY what the errors describe, keep everything that was valid, and return the full corrected JSON object (no Markdown).\\n\\nErrors:\\n${$json.validation_errors}\\n\\nPrevious output:\\n${$json.previous_output}` : '') }}",
               "type": "string"
             },
             {
               "id": "278f5217-ab71-4796-9793-6fd3c84027e4",
               "name": "data",
-              "value": "={{ $('Download PDF').first().binary.data }}",
+              "value": "={{ $('Analysis file').first().binary.data }}",
               "type": "binary"
             }
           ]
@@ -1175,7 +662,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        4288,
+        7808,
         496
       ]
     },
@@ -1184,9 +671,9 @@
         "resource": "document",
         "modelId": {
           "__rl": true,
-          "value": "models/gemini-3.5-flash-lite",
+          "value": "models/gemini-3.8-flash",
           "mode": "list",
-          "cachedResultName": "Gemini 3.5 Flash Lite"
+          "cachedResultName": "Gemini 3.8 Flash"
         },
         "text": "={{ $json.prompt }}",
         "inputType": "binary",
@@ -1200,7 +687,7 @@
       "type": "@n8n/n8n-nodes-langchain.googleGemini",
       "typeVersion": 1.2,
       "position": [
-        4512,
+        8032,
         448
       ],
       "retryOnFail": true,
@@ -1233,7 +720,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        4768,
+        8288,
         432
       ]
     },
@@ -1244,7 +731,7 @@
             {
               "id": "2b32d26c-6be1-4d47-89f9-33bc7fd019dd",
               "name": "body",
-              "value": "={{ $json.output_text.startsWith('{') ? '{' + JSON.stringify({ report_file_name: $('Report file').first().json.file_name, report_file_md5: $('Report file').first().json.file_md5 || null, notebook_url: $('Notebook link').first().json.notebook_url, llm_usage: [{ step: 'document_analysis', provider: 'gemini', model: $('Analyze report').item.json.modelVersion ?? null, input_tokens: $('Analyze report').item.json.usageMetadata?.promptTokenCount ?? 0, output_tokens: ($('Analyze report').item.json.usageMetadata?.candidatesTokenCount ?? 0) + ($('Analyze report').item.json.usageMetadata?.thoughtsTokenCount ?? 0) }] }).slice(1, -1) + ',' + $json.output_text.slice(1) : $json.output_text }}",
+              "value": "={{ $json.output_text.startsWith('{') ? '{' + JSON.stringify({ report_file_name: $('Report file').first().json.file_name, report_file_md5: $('Report file').first().json.file_md5 || null, notebook_url: $('Notebook link').first().json.notebook_url, page_selection: $('Select pages').first().json.trimmed ? Object.fromEntries(['page_map', 'total_pages', 'sections_found', 'sections_missing', 'sections_cut', 'trimmed'].map(k => [k, $('Select pages').first().json[k]])) : undefined, llm_usage: [{ step: 'document_analysis', provider: 'gemini', model: $('Analyze report').item.json.modelVersion ?? null, input_tokens: $('Analyze report').item.json.usageMetadata?.promptTokenCount ?? 0, output_tokens: ($('Analyze report').item.json.usageMetadata?.candidatesTokenCount ?? 0) + ($('Analyze report').item.json.usageMetadata?.thoughtsTokenCount ?? 0) }].concat($('Choose pages').isExecuted && !$('Choose pages').first().json.error ? [{ step: 'page_selection', provider: 'gemini', model: $('Choose pages').first().json.modelVersion ?? null, input_tokens: $('Choose pages').first().json.usageMetadata?.promptTokenCount ?? 0, output_tokens: ($('Choose pages').first().json.usageMetadata?.candidatesTokenCount ?? 0) + ($('Choose pages').first().json.usageMetadata?.thoughtsTokenCount ?? 0) } ] : []) }).slice(1, -1) + ',' + $json.output_text.slice(1) : $json.output_text }}",
               "type": "string"
             }
           ]
@@ -1257,7 +744,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        5008,
+        8528,
         432
       ]
     },
@@ -1286,7 +773,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        5248,
+        8768,
         432
       ],
       "credentials": {
@@ -1361,7 +848,7 @@
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
       "position": [
-        5488,
+        9008,
         432
       ]
     },
@@ -1395,7 +882,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        5728,
+        9248,
         256
       ]
     },
@@ -1416,7 +903,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ display_name: 'L3 findings ' + $('When called by WF-C').first().json.ticker, mime_type: 'text/markdown', text_content: { content: (() => { const d = JSON.parse($('Build body').item.json.body); const f = x => '- ' + x.finding + (x.not_found ? ' (not found in the report)' : ' (p.' + x.page_number + (x.section ? ', ' + x.section : '') + ')') + (x.why_it_matters ? '\\n  ' + x.why_it_matters : ''); return ['# ' + $('When called by WF-C').first().json.company_name + ' (' + $('When called by WF-C').first().json.ticker + '): L3 document analysis', 'Fiscal year ' + d.fiscal_year + '. Auditor opinion: ' + d.auditor_opinion.opinion + (d.auditor_opinion.auditor ? ' (' + d.auditor_opinion.auditor + ')' : '') + '. Going-concern doubt: ' + d.going_concern.doubt + '.', '## Disclosed risks', d.disclosed_risks.map(f).join('\\n'), '## Narrative vs numbers', d.narrative_vs_numbers.map(f).join('\\n'), '## New insights', d.new_insights.map(f).join('\\n')].join('\\n\\n'); })() } }) }}",
+        "jsonBody": "={{ JSON.stringify({ display_name: 'L3 findings ' + $('When called by WF-C').first().json.ticker, mime_type: 'text/markdown', text_content: { content: (() => { const d = JSON.parse($('Build body').item.json.body); const f = x => '- ' + x.finding + (x.not_found ? ' (not found in the report)' : ' (p.' + (d.page_selection ? d.page_selection.page_map[x.page_number - 1] : x.page_number) + (x.section ? ', ' + x.section : '') + ')') + (x.why_it_matters ? '\\n  ' + x.why_it_matters : ''); return ['# ' + $('When called by WF-C').first().json.company_name + ' (' + $('When called by WF-C').first().json.ticker + '): L3 document analysis', 'Fiscal year ' + d.fiscal_year + '. Auditor opinion: ' + d.auditor_opinion.opinion + (d.auditor_opinion.auditor ? ' (' + d.auditor_opinion.auditor + ')' : '') + '. Going-concern doubt: ' + d.going_concern.doubt + '.', '## Disclosed risks', d.disclosed_risks.map(f).join('\\n'), '## Narrative vs numbers', d.narrative_vs_numbers.map(f).join('\\n'), '## New insights', d.new_insights.map(f).join('\\n')].join('\\n\\n'); })() } }) }}",
         "options": {
           "timeout": 60000
         }
@@ -1426,7 +913,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        5968,
+        9488,
         176
       ],
       "credentials": {
@@ -1492,7 +979,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        6208,
+        9728,
         256
       ]
     },
@@ -1526,7 +1013,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        5728,
+        9248,
         464
       ]
     },
@@ -1561,7 +1048,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        6032,
+        9552,
         384
       ]
     },
@@ -1590,7 +1077,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        5968,
+        9488,
         592
       ]
     },
@@ -1619,7 +1106,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        5120,
+        8640,
         928
       ]
     },
@@ -1675,7 +1162,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        6208,
+        9728,
         784
       ],
       "credentials": {
@@ -1722,7 +1209,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        6448,
+        9968,
         784
       ]
     },
@@ -1812,7 +1299,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        4752,
+        8272,
         656
       ],
       "id": "71555cf6-dc63-4604-82fb-26c2744cde13",
@@ -1825,7 +1312,7 @@
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.2,
       "position": [
-        5120,
+        8640,
         640
       ],
       "id": "531bd75b-4c7b-4baa-9566-944d77311730",
@@ -1867,7 +1354,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        5328,
+        8848,
         640
       ],
       "id": "a7fbf617-e411-4de1-8595-cab1a0859df7",
@@ -2014,9 +1501,1319 @@
       ],
       "id": "0f22269c-c0cd-472a-a912-3a5c7b012f5f",
       "name": "Return reused"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL }}/documents/outline",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "binaryData",
+        "inputDataFieldName": "data",
+        "options": {
+          "timeout": 600000
+        }
+      },
+      "id": "d9dcbb0f-4ff0-5d9e-b97a-452fd4a70a23",
+      "name": "Outline",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4048,
+        496
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "iEyhtKjY6jUwamgR",
+          "name": "FastAPI secret"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "5205c1ec-7dcb-555c-9450-d97583cb5617",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "cut",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "or"
+              },
+              "renameOutput": true,
+              "outputKey": "cut"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "a8e7fbc0-b7f6-5e36-8f07-b73bcb35d0b9",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "whole",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "or"
+              },
+              "renameOutput": true,
+              "outputKey": "whole"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "cbe21c9a-48a4-5035-b355-1fc79fde12c8",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "needs_approval",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "or"
+              },
+              "renameOutput": true,
+              "outputKey": "needs_approval"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "7f02f806-ca9f-5602-bebd-59cc9ea983b3",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "too_big",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "or"
+              },
+              "renameOutput": true,
+              "outputKey": "too_big"
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "c873b702-bf4b-5fbf-b828-8b1c56c3a409",
+      "name": "Route",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        4288,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "toBinary",
+        "sourceProperty": "contents_pdf_base64",
+        "options": {
+          "fileName": "contents.pdf",
+          "mimeType": "application/pdf"
+        }
+      },
+      "id": "4057d18c-5b78-56d6-a4a6-240f3d536024",
+      "name": "Contents file",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        4528,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-3.5-flash-lite",
+          "mode": "id"
+        },
+        "text": "={{ `You are a credit analyst opening the annual report or financial statements of an Indonesian listed company. Attached are only the first pages of the file. You do not analyse anything yet: you choose which parts of the report are worth reading.\n\nCHAPTERS\n- Find the table of contents in the attached pages.\n- risk_management: the chapter about risk management.\n- mda: only the parts of the Management Discussion and Analysis (\"Analisis dan Pembahasan Manajemen\") about financial position, financial performance, cash flows and the ability to pay debt. Leave out industry overviews and operational reviews.\n- printed_start and printed_end are the page numbers as printed in the table of contents.\n- If the attached pages have no table of contents, or it does not list a chapter, leave that chapter out. Never guess a page number.\n\nNOTES TO THE FINANCIAL STATEMENTS\nFrom the list of notes below, choose the numbers of the notes that answer these questions:\n1. Does the profit turn into cash? Include every receivables note: trade receivables (ageing and allowance for credit losses) and, where listed, retention receivables, unbilled receivables, gross amounts due from customers and contract assets.\n2. What falls due within 12 months, and can it be paid?\n3. Was a loan covenant breached or waived?\n4. Are there contingent liabilities, court cases or guarantees?\n5. What flows to related parties?\n6. Does the business depend on a few customers or suppliers?\n7. What changed after the reporting date?\n- Choose only numbers that are in the list. Typical choices: every receivables note, loans, bonds, leases and other borrowings, related parties, commitments and contingencies, going concern, financial risk management, events after the reporting period.\n- Do not choose general information or the accounting-policy notes: they are long and answer none of the questions.\n\nOUTPUT\n- Return ONLY one JSON object, no Markdown, no comments, exactly these fields:\n{\n  \"chapters\": [ { \"key\": \"risk_management\"|\"mda\", \"printed_start\": int, \"printed_end\": int } ],\n  \"notes\": [ int ]\n}\n- \"chapters\" may be an empty list. No other fields.\n\nNotes to the financial statements:\n${$('Outline').first().json.notes.map(n => n.number + '. ' + n.title).join('\\n')}\n\nRead the attached pages and return the JSON object.` }}",
+        "inputType": "binary",
+        "simplify": false,
+        "options": {
+          "maxOutputTokens": 4096
+        }
+      },
+      "id": "62a8e487-b62a-5612-ae23-fd0373320321",
+      "name": "Choose pages",
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        4752,
+        336
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Mh1oxMwDL2OGhuJo",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8677e96f-7724-433f-a068-0807ee7ce67b",
+              "name": "output_text",
+              "value": "={{ ($json.candidates?.[0]?.content?.parts ?? []).filter(p => !p.thought).map(p => p.text ?? '').join('').trim().replace(/^```[A-Za-z0-9_-]*[ \\t]*\\r?\\n?/, '').replace(/\\r?\\n?[ \\t]*```$/, '').trim() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b61489cf-cc41-5fe4-9591-65f7fb67d607",
+      "name": "Read selection",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4992,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8ec6b75a-befe-5b3c-87ca-1e00bededf48",
+              "name": "choices",
+              "value": "={{ $json.output_text || '{}' }}",
+              "type": "string"
+            },
+            {
+              "id": "5d3ac0cc-397d-5c6f-9703-62d2048be252",
+              "name": "data",
+              "value": "={{ $('Download PDF').first().binary.data }}",
+              "type": "binary"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6f99cac2-10fa-5b51-8fdd-1b47c0363d79",
+      "name": "Selection input",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        5232,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL }}/documents/select-pages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "binaryData",
+        "inputDataFieldName": "data",
+        "options": {
+          "timeout": 600000
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "choices",
+              "value": "={{ $json.choices }}"
+            }
+          ]
+        }
+      },
+      "id": "80966ee2-91da-58a0-8058-ffbdb3098283",
+      "name": "Select pages",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5456,
+        496
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "iEyhtKjY6jUwamgR",
+          "name": "FastAPI secret"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "281cbf47-d64b-5373-92f8-d2a125b87485",
+              "leftValue": "={{ $json.too_big }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "55596948-ddeb-5e56-b67a-cb8b868ab9ea",
+              "leftValue": "={{ $json.too_long }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "id": "eb32514a-3342-5acc-83dd-9fa9171906b2",
+      "name": "Too big?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        5696,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cf7b7aeb-218d-5bd8-9257-8214c81be330",
+              "leftValue": "={{ $json.pdf_base64 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "id": "609ed3f1-9f58-561a-b439-422338171052",
+      "name": "Cut file?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        5920,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "toBinary",
+        "sourceProperty": "pdf_base64",
+        "options": {
+          "fileName": "selected.pdf",
+          "mimeType": "application/pdf"
+        }
+      },
+      "id": "5f44503d-34ab-5286-bfd7-ab72668b8c60",
+      "name": "Cut file",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        6144,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5d3ac0cc-397d-5c6f-9703-62d2048be252",
+              "name": "data",
+              "value": "={{ $('Download PDF').first().binary.data }}",
+              "type": "binary"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "00ae3029-40ce-5f37-969f-77201bd9a037",
+      "name": "Original file",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        6144,
+        672
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "d968ba21-af2f-545a-89c7-1874933ecfb8",
+      "name": "Analysis file",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        6368,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "06a18211-87e9-597c-bf59-0eb11d9b881c",
+              "name": "error_message",
+              "value": "Report is too large to send to Gemini (over 25 MB or 1,000 pages). Upload a smaller or cut file.",
+              "type": "string"
+            },
+            {
+              "id": "87015071-74e6-52b3-b596-51b6cecebeaa",
+              "name": "attempts",
+              "value": "=0",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e0eaa5a6-771f-5d6c-ab58-6b26d25ec35d",
+      "name": "Selection error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        5920,
+        1040
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FASTAPI_BASE_URL }}/reviews/items/{{ $('When called by WF-C').first().json.review_id }}/document-approval-request",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ file_md5: $('Report file').first().json.file_md5, file_name: $('Report file').first().json.file_name, page_count: $('Outline').first().json.total_pages, size_bytes: $('Outline').first().json.file_bytes, reason: $('Outline').first().json.reason }) }}",
+        "options": {}
+      },
+      "id": "1a40a295-9412-5e80-a425-891d95d6aee9",
+      "name": "Request approval",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4528,
+        832
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "iEyhtKjY6jUwamgR",
+          "name": "FastAPI secret"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "7b846bfc-c1b4-5448-9c9c-4299c1e8c6cf",
+              "leftValue": "={{ $json.approved }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0d4e73e9-9f6f-51f7-b799-310fc7be42f1",
+      "name": "Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4752,
+        832
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e3ac6e89-4957-5de3-bdab-a9a555983358",
+              "name": "status",
+              "value": "awaiting_approval",
+              "type": "string"
+            },
+            {
+              "id": "49741215-d2e1-589c-ad69-9d09d90ae52d",
+              "name": "review_id",
+              "value": "={{ $('When called by WF-C').first().json.review_id }}",
+              "type": "string"
+            },
+            {
+              "id": "bb7a5881-3426-554e-a679-f01198bee6a0",
+              "name": "report_file_name",
+              "value": "={{ $('Report file').first().json.file_name }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b4f7cb0e-9c2a-5750-8e60-64de106e8fda",
+      "name": "Return awaiting approval",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4992,
+        960
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "9dd71947-306e-5c8c-b1d5-eb81b2be73f3",
+              "name": "data",
+              "value": "={{ $('Download PDF').first().binary.data }}",
+              "type": "binary"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c63a2650-b0ec-5a50-b066-486982f8ad71",
+      "name": "Notebook file",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        7088,
+        272
+      ]
     }
   ],
   "pinData": {},
+  "connections": {
+    "When called by WF-C": {
+      "main": [
+        [
+          {
+            "node": "Has review_id?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get_review_context": {
+      "main": [
+        [
+          {
+            "node": "get_module_results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Input error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get_module_results": {
+      "main": [
+        [
+          {
+            "node": "Context",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Input error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Context": {
+      "main": [
+        [
+          {
+            "node": "Location type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Location type": {
+      "main": [
+        [
+          {
+            "node": "Return no report",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Newest PDF in folder",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "File metadata",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Input error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Newest PDF in folder": {
+      "main": [
+        [
+          {
+            "node": "PDF found?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Input error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PDF found?": {
+      "main": [
+        [
+          {
+            "node": "Report file",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Input error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "File metadata": {
+      "main": [
+        [
+          {
+            "node": "Report file",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Input error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report file": {
+      "main": [
+        [
+          {
+            "node": "Has checksum?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create notebook": {
+      "main": [
+        [
+          {
+            "node": "Notebook link",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notebook link": {
+      "main": [
+        [
+          {
+            "node": "Notebook file",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "First attempt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download PDF": {
+      "main": [
+        [
+          {
+            "node": "Outline",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Input error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "First attempt": {
+      "main": [
+        [
+          {
+            "node": "Build prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build prompt": {
+      "main": [
+        [
+          {
+            "node": "Analyze report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze report": {
+      "main": [
+        [
+          {
+            "node": "Read output",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Transient Gemini error?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read output": {
+      "main": [
+        [
+          {
+            "node": "Build body",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build body": {
+      "main": [
+        [
+          {
+            "node": "POST document-analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST document-analysis": {
+      "main": [
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Result": {
+      "main": [
+        [
+          {
+            "node": "Notebook created?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Attempts left?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Validation failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notebook created?": {
+      "main": [
+        [
+          {
+            "node": "Add findings to notebook",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return stored",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add findings to notebook": {
+      "main": [
+        [
+          {
+            "node": "Return stored",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attempts left?": {
+      "main": [
+        [
+          {
+            "node": "Next attempt",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Validation failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Next attempt": {
+      "main": [
+        [
+          {
+            "node": "Build prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validation failed": {
+      "main": [
+        [
+          {
+            "node": "POST failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini error": {
+      "main": [
+        [
+          {
+            "node": "POST failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Input error": {
+      "main": [
+        [
+          {
+            "node": "POST failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST failure": {
+      "main": [
+        [
+          {
+            "node": "Return failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has review_id?": {
+      "main": [
+        [
+          {
+            "node": "get_review_context",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "no review_id",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transient Gemini error?": {
+      "main": [
+        [
+          {
+            "node": "Wait 60 s",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gemini error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 60 s": {
+      "main": [
+        [
+          {
+            "node": "Next Gemini round",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Next Gemini round": {
+      "main": [
+        [
+          {
+            "node": "Build prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has checksum?": {
+      "main": [
+        [
+          {
+            "node": "Reuse stored analysis",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Download PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reuse stored analysis": {
+      "main": [
+        [
+          {
+            "node": "Reused?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reused?": {
+      "main": [
+        [
+          {
+            "node": "Return reused",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Download PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Outline": {
+      "main": [
+        [
+          {
+            "node": "Route",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Input error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route": {
+      "main": [
+        [
+          {
+            "node": "Contents file",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Selection input",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Request approval",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Selection error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contents file": {
+      "main": [
+        [
+          {
+            "node": "Choose pages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Choose pages": {
+      "main": [
+        [
+          {
+            "node": "Read selection",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read selection": {
+      "main": [
+        [
+          {
+            "node": "Selection input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Selection input": {
+      "main": [
+        [
+          {
+            "node": "Select pages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select pages": {
+      "main": [
+        [
+          {
+            "node": "Too big?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Input error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Too big?": {
+      "main": [
+        [
+          {
+            "node": "Selection error",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Cut file?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cut file?": {
+      "main": [
+        [
+          {
+            "node": "Cut file",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Original file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cut file": {
+      "main": [
+        [
+          {
+            "node": "Analysis file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Original file": {
+      "main": [
+        [
+          {
+            "node": "Analysis file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analysis file": {
+      "main": [
+        [
+          {
+            "node": "Create notebook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Selection error": {
+      "main": [
+        [
+          {
+            "node": "POST failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Request approval": {
+      "main": [
+        [
+          {
+            "node": "Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Input error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved?": {
+      "main": [
+        [
+          {
+            "node": "Selection input",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return awaiting approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notebook file": {
+      "main": [
+        [
+          {
+            "node": "Upload PDF to notebook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
   "settings": {
     "executionOrder": "v1",
     "binaryMode": "separate",
@@ -2027,6 +2824,12 @@
     "availableInMCP": false,
     "saveExecutionProgress": true
   },
-  "tags": [],
-  "versionId": "1d634714-1a35-447b-a963-99a95e9cb1a9"
+  "versionId": "2035bff7-aca3-48e2-8367-09d333708b9b",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "5cd5ba21dae178406837e5194e9319cfcb86a9d8ec789c61b5fa701b166a4ced"
+  },
+  "nodeGroups": [],
+  "id": "urE4nt0szc4EB01V",
+  "tags": []
 }

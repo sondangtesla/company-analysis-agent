@@ -43,6 +43,8 @@ from schemas import (  # noqa: E402
     BatchStatusIn,
     DashboardDecisionsIn,
     DecisionsIn,
+    DocumentApprovalIn,
+    DocumentApprovalRequestIn,
     DocumentAnalysisOut,
     DocumentReuseIn,
     ErrorResponse,
@@ -292,6 +294,19 @@ def post_document_analysis(review_id: uuid.UUID, body: DocumentAnalysisOut) -> d
 def post_document_reuse(review_id: uuid.UUID, body: DocumentReuseIn) -> dict[str, Any]:
     """Reuse the stored L3 result when the same PDF was analysed before (D4.22); `reused` false otherwise."""
     return reviews.reuse_document_analysis(review_id, body)
+
+
+@app.post("/reviews/items/{review_id}/document-approval-request", responses=ERROR_RESPONSES, tags=["Reviews (n8n)"],
+          dependencies=N8N)
+def post_document_approval_request(review_id: uuid.UUID, body: DocumentApprovalRequestIn) -> dict[str, Any]:
+    """C2 records a file that needs approval; `approved` true means it may be sent whole now."""
+    return reviews.request_document_approval(review_id, body)
+
+
+@app.post("/reviews/items/{review_id}/document-approval", responses=ERROR_RESPONSES, tags=["Reviews"])
+def post_document_approval(review_id: uuid.UUID, body: DocumentApprovalIn) -> dict[str, Any]:
+    """Report page: approve (starts the follow-up workflow) or decline."""
+    return reviews.answer_document_approval(review_id, body)
 
 
 @app.post("/reviews/items/{review_id}/assessment", responses=ERROR_RESPONSES, tags=["Reviews (n8n)"],

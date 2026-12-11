@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 
 import { LoadState } from "@/components/load-state";
 import { RiskBadge } from "@/components/risk-badge";
-import { ItemStatusBadge } from "@/components/status-badge";
+import { ItemStatusBadge, POLL_MS } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { useApi } from "@/hooks/use-api";
 import { api, type BatchDetail, errorMessage } from "@/lib/api";
@@ -21,6 +21,11 @@ const OPTIONS: Record<Item["review_type"], Decision[]> = {
   candidate: ["PROCEED", "PROCEED_WITH_CONDITIONS", "DO_NOT_PROCEED"],
   partner: ["CONTINUE", "CONTINUE_WITH_CONDITIONS", "TERMINATE"],
 };
+type OpenDocument = "pending" | "running" | "failed";
+/** A document still to be answered or analysed: the ticker cannot be decided yet. */
+function isOpenDocument(status: Item["document_approval_status"]): status is OpenDocument {
+  return status === "pending" || status === "running" || status === "failed";
+}
 const RISK_ORDER: Record<string, number> = { HIGH: 0, MEDIUM: 1, LOW: 2 };
 const d = t.decide;
 
@@ -32,6 +37,8 @@ function headlines(batch: BatchDetail): Map<string, string> {
 }
 
 function Slip({ item, headline, children }: { item: Item; headline?: string; children?: React.ReactNode }) {
+  const status = item.document_approval_status;
+  const notice = isOpenDocument(status) ? d.documentNotice[status] : null;
   return (
     <article className="risk-rule rounded-md border bg-card px-5 py-4" data-risk={item.ai_risk_level ?? undefined}>
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
@@ -50,6 +57,9 @@ function Slip({ item, headline, children }: { item: Item; headline?: string; chi
         )}
       </p>
       {headline && <p className="mt-2 max-w-[72ch] text-[15px] leading-relaxed">{headline}</p>}
+      {!item.final_decision && notice && (
+        <p className="mt-3 max-w-[72ch] rounded-md border border-risk-medium/60 px-3 py-2 text-sm">{notice}</p>
+      )}
       <Link href={`/reports/${item.review_id}`} className="mt-2 inline-block text-sm font-medium text-primary underline underline-offset-4">
         {d.openReport}
       </Link>
@@ -96,8 +106,10 @@ function Choice({ item, value, onChange }: { item: Item; value: Decision; onChan
 
 /** Decision page (D4.19): one slip per ticker, the AI recommendation pre-selected, one shared note. */
 export function DecideView({ batchId }: { batchId: string }) {
-  const { data, error, loading, reload } = useApi(`decide-${batchId}`, () =>
-    api.GET("/reviews/{batch_id}", { params: { path: { batch_id: batchId } } }),
+  const { data, error, loading, reload } = useApi(
+    `decide-${batchId}`,
+    () => api.GET("/reviews/{batch_id}", { params: { path: { batch_id: batchId } } }),
+    (batch) => (batch.items.some((i) => i.document_approval_status === "running") ? POLL_MS / 2 : null),
   );
   const [choices, setChoices] = useState<Record<string, Decision>>({});
   const [notes, setNotes] = useState("");
@@ -109,8 +121,10 @@ export function DecideView({ batchId }: { batchId: string }) {
     const items = [...(data?.items ?? [])].sort(
       (a, b) => (RISK_ORDER[a.ai_risk_level ?? ""] ?? 9) - (RISK_ORDER[b.ai_risk_level ?? ""] ?? 9) || a.ticker.localeCompare(b.ticker),
     );
+    const undecided = items.filter((i) => i.status === "completed" && !i.final_decision && i.ai_recommendation);
     return {
-      open: items.filter((i) => i.status === "completed" && !i.final_decision && i.ai_recommendation),
+      open: undecided.filter((i) => !isOpenDocument(i.document_approval_status)),
+      waiting: undecided.filter((i) => isOpenDocument(i.document_approval_status)),
       decided: items.filter((i) => i.final_decision),
       blocked: items.filter((i) => i.status === "failed" || i.status === "cancelled"),
     };
@@ -179,7 +193,7 @@ export function DecideView({ batchId }: { batchId: string }) {
       {data.status !== "awaiting_decision" && data.status !== "decided" && (
         <p className="rounded-md border bg-card px-4 py-3 text-sm">{d.notReady}</p>
       )}
-      {data.status === "awaiting_decision" && groups.open.length === 0 && !saved && (
+      {data.status === "awaiting_decision" && groups.open.length === 0 && groups.waiting.length === 0 && !saved && (
         <p className="text-sm text-muted-foreground">{d.nothing}</p>
       )}
 
@@ -224,6 +238,15 @@ export function DecideView({ batchId }: { batchId: string }) {
             {saveError && <span className="text-sm text-destructive">{saveError}</span>}
           </div>
         </form>
+      )}
+
+      {groups.waiting.length > 0 && (
+        <div className="space-y-3">
+          <h2 className="text-[15px] font-semibold">{d.waiting}</h2>
+          {groups.waiting.map((item) => (
+            <Slip key={item.review_id} item={item} headline={headline.get(item.review_id)} />
+          ))}
+        </div>
       )}
 
       {groups.decided.length > 0 && (

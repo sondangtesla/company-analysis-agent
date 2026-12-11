@@ -303,6 +303,7 @@ class BatchItem(BaseModel):
     created_at: datetime
     completed_at: Optional[datetime] = None
     report_url: str
+    document_approval_status: Optional[Literal["pending", "running", "done", "failed", "declined", "closed"]] = None
 
 
 class BatchDetail(BatchBase):
@@ -310,6 +311,7 @@ class BatchDetail(BatchBase):
     digest_recipient: Optional[str] = None
     digest: Optional[dict[str, Any]] = None
     digest_html: Optional[str] = None
+    email_kind: Optional[Literal["decision_digest", "document_alert"]] = None
 
 
 # ---------------------------------------------------------------------------
@@ -404,6 +406,29 @@ class GoingConcern(BaseModel):
     page_number: Optional[int] = None
 
 
+class ChecklistEntry(BaseModel):
+    item: str
+    status: Literal["found", "not_found"]
+    summary: Optional[str] = None
+    page_number: Optional[int] = None
+    section: Optional[str] = None
+
+
+class SectionCut(BaseModel):
+    section: str
+    included: int
+    pages: int
+
+
+class PageSelectionReport(BaseModel):
+    page_map: list[int]
+    total_pages: int
+    sections_found: list[str]
+    sections_missing: list[str]
+    sections_cut: list[SectionCut] = []
+    trimmed: bool
+
+
 class DocumentAnalysisReport(BaseModel):
     fiscal_year: int
     disclosed_risks: list[DocumentFinding]
@@ -412,6 +437,8 @@ class DocumentAnalysisReport(BaseModel):
     figure_checks: list[FigureCheck]
     auditor_opinion: AuditorOpinion
     going_concern: GoingConcern
+    analyst_checklist: list[ChecklistEntry] = []           # empty in reports stored before the checklist
+    page_selection: Optional[PageSelectionReport] = None
 
 
 class LlmUsageCall(BaseModel):
@@ -475,6 +502,23 @@ class RelationshipContext(BaseModel):
     concern_reasons: list[str] = []
 
 
+class DocumentApproval(BaseModel):
+    """A file the page selection cannot handle, waiting for or answered by the analyst."""
+    file_name: str
+    page_count: int
+    size_bytes: int
+    reason: Literal["no_statements", "no_notes", "notes_truncated"]
+    status: Literal["pending", "running", "done", "failed", "declined", "closed"]
+    requested_at: datetime
+    approved_at: Optional[datetime] = None
+    previous_risk_level: Optional[RiskLevel] = None
+    previous_recommendation: Optional[str] = None
+    estimated_tokens: int
+    quota_left: int = Field(..., description="Approved whole files left this calendar month (UTC+7)")
+    can_approve: bool
+    can_decline: bool
+
+
 class ReviewItemReport(BaseModel):
     review_id: UUID
     batch_id: UUID
@@ -514,3 +558,4 @@ class ReviewItemReport(BaseModel):
     insights: list[StoredInsight]
     events: list[ItemEvent]
     relationship_assessment: Optional[RelationshipContext] = None
+    document_approval: Optional[DocumentApproval] = None

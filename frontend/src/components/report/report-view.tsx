@@ -3,6 +3,7 @@
 import Link from "next/link";
 
 import { LoadState } from "@/components/load-state";
+import { ApprovalCard } from "@/components/report/approval-card";
 import {
   DecisionBlock,
   DocumentBlock,
@@ -81,7 +82,13 @@ export function ReportView({ reviewId }: { reviewId: string }) {
   const { data: item, error, loading, reload } = useApi(
     `report-${reviewId}`,
     () => api.GET("/reviews/items/{review_id}", { params: { path: { review_id: reviewId } } }),
-    (report) => (itemFinished(report.status) ? null : POLL_MS),
+    (report) => {
+      const approval = report.document_approval;
+      if (approval?.status === "running") return POLL_MS / 2;
+      // a request made while the batch is still running: the buttons switch on when it has finished
+      const waiting = approval?.status === "pending" && !approval.can_decline && !report.final_decision;
+      return itemFinished(report.status) && !waiting ? null : POLL_MS;
+    },
   );
   if (!item) {
     return (
@@ -110,6 +117,8 @@ export function ReportView({ reviewId }: { reviewId: string }) {
           <span className="font-medium">{r.failed}:</span> {item.error_message ?? t.common.notAvailable}
         </p>
       )}
+
+      <ApprovalCard item={item} onAnswered={reload} />
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2">

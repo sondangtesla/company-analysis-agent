@@ -16,6 +16,7 @@ import main
 import reviews
 import watchlist
 from pipeline import prices
+from schemas import CHECKLIST_ITEMS
 
 pytestmark = pytest.mark.integration
 
@@ -122,7 +123,9 @@ def document_payload():
                               {"metric": "net_income", "report_value": -1.0e12, "page_number": 81},
                               {"metric": "total_assets", "not_found": True}],
             "auditor_opinion": {"opinion": "unqualified", "auditor": "KAP X", "page_number": 70},
-            "going_concern": {"doubt": "no"}, "notebook_url": "https://notebooklm.google.com/notebook/abc",
+            "going_concern": {"doubt": "no"},
+            "analyst_checklist": [{"item": item, "status": "not_found"} for item in CHECKLIST_ITEMS],
+            "notebook_url": "https://notebooklm.google.com/notebook/abc",
             "report_file_name": "EXCL_AR_2025.pdf"}
 
 
@@ -486,6 +489,48 @@ def test_same_pdf_reuses_the_stored_l3_result(api):
     assert copies["n"] == 0
 
 
+def test_cited_pages_are_stored_as_pages_of_the_original_report(api):
+    add("WIKA", status="candidate", report="https://drive.example.com/wika-ar-2025.pdf")
+    _, items = create(api, [{"ticker": "WIKA", "modules": ["L1", "L3"]}])
+    review_id = items["WIKA.JK"]["review_id"]
+    url = f"/reviews/items/{review_id}/document-analysis"
+    cut = {"page_map": list(range(101, 201)), "total_pages": 400, "sections_found": ["statements", "notes"],
+           "sections_missing": ["mda"], "sections_cut": [], "trimmed": True}
+
+    short = api.post(url, headers=H, json={**document_payload(), "page_selection": {**cut, "page_map": [101, 102]}})
+    assert short.status_code == 422 and "disclosed_risks[0]" in short.text
+    stored = api.post(url, headers=H, json={**document_payload(), "page_selection": cut})
+    assert stored.status_code == 200, stored.text
+    assert stored.json()["figure_checks"][0]["page_number"] == 180
+    analysis = api.get(f"/reviews/items/{review_id}").json()["document_analysis"]
+    assert analysis["disclosed_risks"][0]["page_number"] == 145
+    assert analysis["page_selection"]["sections_missing"] == ["mda"]
+    assert [row["item"] for row in analysis["analyst_checklist"]] == list(CHECKLIST_ITEMS)
+    with db.connection() as conn:
+        rows = conn.execute("select page_number from rag.insights where review_id = %s", (review_id,)).fetchall()
+    assert sorted(row["page_number"] for row in rows) == [107, 112, 145]
+
+
+def test_reuse_skips_results_without_a_checklist(api):
+    add("WIKA", status="candidate", report="https://drive.example.com/wika-ar-2025.pdf")
+    body, items = create(api, [{"ticker": "WIKA", "modules": ["L1", "L3"]}])
+    item = items["WIKA.JK"]
+    first = item["review_id"]
+    url = f"/reviews/items/{first}/document-analysis"
+    assert api.post(url, headers=H, json={**document_payload(), "report_file_md5": "aaa"}).status_code == 200
+    api.post(f"/reviews/items/{first}/assessment", headers=H, json=assessment_payload(item, "PROCEED", risk="LOW"))
+    api.post(f"/reviews/{body['batch_id']}/decisions", headers=H,
+             json={"decisions": [{"ticker": "WIKA", "final_decision": "PROCEED"}]})
+    with db.transaction() as conn:                         # as stored before the checklist existed
+        conn.execute("update review.items set document_analysis = document_analysis - 'analyst_checklist' "
+                     "where review_id = %s", (first,))
+
+    _, items = create(api, [{"ticker": "WIKA", "modules": ["L1", "L3"]}])
+    second = items["WIKA.JK"]["review_id"]
+    answer = api.post(f"/reviews/items/{second}/document-analysis/reuse", headers=H, json={"report_file_md5": "aaa"})
+    assert answer.status_code == 200 and answer.json()["reused"] is False
+
+
 # ---------------------------------------------------------------------------
 # Insights: earlier reviews only (step 2.7, D2.16)
 # ---------------------------------------------------------------------------
@@ -655,3 +700,215 @@ def test_processing_timeout(api):
     assert batch["status"] == "failed" and "timed out" in batch["error_message"]
     assert event(event_id)["status"] == "open"
     create(api, [{"ticker": "EXCL", "modules": ["L1"]}])        # reviewable again
+
+
+# ---------------------------------------------------------------------------
+# Analyst approval for a report the page selection cannot handle (l3_approval_design.md)
+# ---------------------------------------------------------------------------
+def approval_request(md5="aaa"):
+    return {"file_md5": md5, "file_name": "WIKA_SR_2025.pdf", "page_count": 340, "size_bytes": 7_200_000,
+            "reason": "no_statements"}
+
+
+def waiting_review(api):
+    """A completed review (batch awaiting a decision) whose document waits for approval."""
+    add("WIKA", status="candidate", report="https://drive.example.com/wika")
+    body, items = create(api, [{"ticker": "WIKA", "modules": ["L1", "L3"]}])
+    item = items["WIKA.JK"]
+    url = f"/reviews/items/{item['review_id']}"
+    answer = api.post(f"{url}/document-approval-request", headers=H, json=approval_request())
+    assert answer.status_code == 200 and answer.json()["approved"] is False, answer.text
+    done = api.post(f"{url}/assessment", headers=H, json=assessment_payload(item, "PROCEED", risk="LOW"))
+    assert done.status_code == 200, done.text
+    return body["batch_id"], item, url
+
+
+def approval(api, url):
+    return api.get(url).json()["document_approval"]
+
+
+def gaps(api, url):
+    return " | ".join(api.get(url).json()["report"]["diligence_gaps"])
+
+
+@pytest.fixture()
+def followup(monkeypatch):
+    """Stands in for the n8n follow-up webhook; returns the calls it received."""
+    calls = []
+
+    class Accepted:
+        def raise_for_status(self):
+            return None
+
+    def post(url, json, headers, timeout):
+        calls.append((url, json, headers))
+        return Accepted()
+
+    monkeypatch.setattr(config, "N8N_FOLLOWUP_WEBHOOK_URL", "http://n8n:5678/webhook/document-followup")
+    monkeypatch.setattr(reviews.httpx, "post", post)
+    return calls
+
+
+def test_decision_email_waits_for_the_document(api, followup, monkeypatch):
+    monkeypatch.setattr(config, "ANALYST_RECIPIENT", "analis@example.test")
+    monkeypatch.setattr(config, "DIGEST_RECIPIENT", "bos@example.test")
+    batch_id, item, url = waiting_review(api)
+    assert api.post(f"{url}/document-approval-request", json=approval_request()).status_code == 401
+    assert "waiting for analyst approval" in gaps(api, url)
+    row = approval(api, url)
+    assert (row["status"], row["page_count"], row["reason"]) == ("pending", 340, "no_statements")
+    assert (row["estimated_tokens"], row["quota_left"]) == (340 * 560, 3)
+    assert row["can_approve"] is True and row["can_decline"] is True
+
+    batch = api.get(f"/reviews/{batch_id}").json()            # what WF-C sends now: the analyst alert
+    assert (batch["email_kind"], batch["digest_recipient"]) == ("document_alert", "analis@example.test")
+    assert batch["digest"]["subject"].startswith("Perlu persetujuan analis")
+    assert "Email keputusan ditahan" in batch["digest_html"] and item["review_id"] in batch["digest_html"]
+    assert batch["items"][0]["document_approval_status"] == "pending"
+    sent = api.post(f"/reviews/{batch_id}/email-sent", headers=H)
+    assert sent.status_code == 200 and sent.json()["email_sent_at"] is None, sent.text
+
+    refused = api.post(f"/reviews/{batch_id}/decide", json={"decisions": [
+        {"review_id": item["review_id"], "final_decision": "PROCEED"}]})
+    assert refused.status_code == 422 and "waits for its document" in refused.text
+    assert approval(api, url)["status"] == "pending"
+
+    assert api.post(f"{url}/document-approval", json={"approve": False}).status_code == 200
+    batch = api.get(f"/reviews/{batch_id}").json()            # now the decision email is due
+    assert (batch["email_kind"], batch["digest_recipient"]) == ("decision_digest", "bos@example.test")
+    assert "Dokumen tidak dipakai" in batch["digest_html"] and batch["email_sent_at"] is None
+    assert api.post(f"/reviews/{batch_id}/email-sent", headers=H).json()["email_sent_at"]
+    decided = api.post(f"/reviews/{batch_id}/decide", json={"decisions": [
+        {"review_id": item["review_id"], "final_decision": "PROCEED"}]})
+    assert decided.status_code == 200, decided.text
+
+
+def test_declining_still_stands_when_the_email_step_cannot_start(api, monkeypatch):
+    monkeypatch.setattr(config, "N8N_FOLLOWUP_WEBHOOK_URL", "")
+    _, _, url = waiting_review(api)
+    answer = api.post(f"{url}/document-approval", json={"approve": False}).json()
+    assert answer["status"] == "declined" and "N8N_FOLLOWUP_WEBHOOK_URL" in answer["warning"]
+    assert approval(api, url)["status"] == "declined"
+
+
+def test_declined_document_is_final_for_the_review(api, followup):
+    _, _, url = waiting_review(api)
+    answer = api.post(f"{url}/document-approval", json={"approve": False})
+    assert answer.status_code == 200 and answer.json()["status"] == "declined", answer.text
+    assert "declined" in gaps(api, url) and "waiting" not in gaps(api, url)
+    assert api.post(f"{url}/document-approval", json={"approve": True}).status_code == 409
+    assert [body for _, body, _ in followup] == [{"review_id": url.rsplit("/", 1)[1], "action": "decline"}]
+
+
+def test_approval_runs_the_follow_up_and_updates_the_conclusion(api, followup):
+    batch_id, item, url = waiting_review(api)
+    answer = api.post(f"{url}/document-approval", json={"approve": True})
+    assert answer.status_code == 200 and answer.json()["status"] == "running", answer.text
+    assert followup == [("http://n8n:5678/webhook/document-followup",
+                         {"review_id": item["review_id"], "action": "approve", "approved_file_md5": "aaa"}, H)]
+    assert approval(api, url)["quota_left"] == 2
+    assert "being analysed" in gaps(api, url) and "waiting" not in gaps(api, url)
+
+    decide = {"decisions": [{"review_id": item["review_id"], "final_decision": "PROCEED"}]}
+    blocked = api.post(f"/reviews/{batch_id}/decide", json=decide)
+    assert blocked.status_code == 422 and "waits for its document" in blocked.text
+
+    # what C2 and C3 call during the follow-up, on a completed item
+    assert api.post(f"{url}/document-approval-request", headers=H, json=approval_request()).json()["approved"] is True
+    reuse = api.post(f"{url}/document-analysis/reuse", headers=H, json={"report_file_md5": "aaa"})
+    assert reuse.status_code == 200 and reuse.json()["reused"] is False
+    new = assessment_payload(item, "DO_NOT_PROCEED", risk="HIGH")
+    assert api.post(f"{url}/assessment", headers=H, json=new).status_code == 409        # no document stored yet
+    stored = api.post(f"{url}/document-analysis", headers=H, json={**document_payload(), "report_file_md5": "aaa"})
+    assert stored.status_code == 200, stored.text
+    assert api.get(url).json()["status"] == "completed"
+    done = api.post(f"{url}/assessment", headers=H, json=new)
+    assert done.status_code == 200, done.text
+
+    detail = api.get(url).json()
+    assert (detail["status"], detail["ai_risk_level"]) == ("completed", "HIGH")
+    row = detail["document_approval"]
+    assert (row["status"], row["previous_risk_level"], row["previous_recommendation"]) == ("done", "LOW", "PROCEED")
+    assert detail["report"]["diligence_gaps"] == []
+    assert api.post(f"{url}/document-analysis", headers=H, json=document_payload()).status_code == 409
+    assert api.post(f"/reviews/{batch_id}/decide", json=decide).status_code == 200
+
+
+def test_failed_follow_up_keeps_the_first_conclusion_and_can_be_retried(api, followup):
+    _, item, url = waiting_review(api)
+    api.post(f"{url}/document-approval", json={"approve": True})
+    assert api.post(f"{url}/document-analysis", headers=H, json=document_payload()).status_code == 200
+    failed = api.post(f"{url}/failure", headers=H, json={"error_message": "C3 broke", "step": "synthesis"})
+    assert failed.status_code == 200 and failed.json()["status"] == "completed", failed.text
+
+    detail = api.get(url).json()
+    assert (detail["status"], detail["ai_risk_level"], detail["error_message"]) == ("completed", "LOW", None)
+    assert detail["document_approval"]["status"] == "failed" and "failed" in gaps(api, url)
+    assert detail["document_approval"]["can_approve"] is True
+
+    assert api.post(f"{url}/document-approval", json={"approve": True}).json()["status"] == "running"
+    assert approval(api, url)["quota_left"] == 2                      # the same file counts once
+    assert api.post(f"{url}/document-analysis", headers=H, json=document_payload()).status_code == 200
+    with db.connection() as conn:
+        stored = conn.execute("select count(*) as n from rag.insights where review_id = %s",
+                              (item["review_id"],)).fetchone()["n"]
+    assert stored == 3                                                # the second run does not add them again
+
+
+def test_unreachable_n8n_does_not_use_the_allowance(api, monkeypatch):
+    monkeypatch.setattr(config, "N8N_FOLLOWUP_WEBHOOK_URL", "")
+    _, _, url = waiting_review(api)
+    answer = api.post(f"{url}/document-approval", json={"approve": True})
+    assert answer.status_code == 200, answer.text
+    assert answer.json()["status"] == "failed" and "N8N_FOLLOWUP_WEBHOOK_URL" in answer.json()["warning"]
+    row = approval(api, url)
+    assert (row["status"], row["quota_left"], row["approved_at"]) == ("failed", 3, None)
+
+
+def test_the_monthly_allowance_runs_out(api, followup):
+    _, item, url = waiting_review(api)
+    with db.transaction() as conn:
+        for md5 in ("b", "c", "d"):
+            conn.execute("""insert into review.document_approvals (review_id, file_md5, file_name, page_count,
+                                size_bytes, reason, status, requested_at, approved_at)
+                            values (%s, %s, 'x.pdf', 300, 1, 'no_notes', 'closed', now() - interval '1 day', now())""",
+                         (item["review_id"], md5))
+    row = approval(api, url)
+    assert (row["quota_left"], row["can_approve"], row["can_decline"]) == (0, False, True)
+    refused = api.post(f"{url}/document-approval", json={"approve": True})
+    assert refused.status_code == 409 and "used up" in refused.text
+    assert followup == []
+
+
+def test_a_newer_file_needs_a_new_approval(api, followup):
+    _, _, url = waiting_review(api)
+    api.post(f"{url}/document-approval", json={"approve": True})
+    other = api.post(f"{url}/document-approval-request", headers=H, json=approval_request("bbb"))
+    assert other.status_code == 200 and other.json()["approved"] is False, other.text
+    row = approval(api, url)
+    assert (row["status"], row["quota_left"]) == ("pending", 2)       # the first approval still counts
+    assert api.post(f"{url}/document-analysis", headers=H, json=document_payload()).status_code == 409
+
+
+def test_a_stuck_follow_up_expires_and_can_be_declined(api, followup):
+    batch_id, item, url = waiting_review(api)
+    api.post(f"{url}/document-approval", json={"approve": True})
+    with db.transaction() as conn:
+        conn.execute("update review.document_approvals set approved_at = now() - interval '16 minutes'")
+    assert approval(api, url)["status"] == "failed" and "failed" in gaps(api, url)
+    assert api.post(f"{url}/assessment", headers=H,
+                    json=assessment_payload(item, "PROCEED", risk="LOW")).status_code == 409
+    choice = {"decisions": [{"review_id": item["review_id"], "final_decision": "PROCEED"}]}
+    assert api.post(f"/reviews/{batch_id}/decide", json=choice).status_code == 422     # still open: failed
+    assert api.post(f"{url}/document-approval", json={"approve": False}).status_code == 200
+    decided = api.post(f"/reviews/{batch_id}/decide", json=choice)
+    assert decided.status_code == 200, decided.text
+
+
+def test_a_review_without_a_request_has_no_approval(api):
+    add("AKRA", status="candidate")
+    _, items = create(api, [{"ticker": "AKRA", "modules": ["L1"]}])
+    detail = api.get(f"/reviews/items/{items['AKRA.JK']['review_id']}").json()
+    assert detail["document_approval"] is None
+    answer = api.post(f"/reviews/items/{items['AKRA.JK']['review_id']}/document-approval", json={"approve": True})
+    assert answer.status_code == 404
