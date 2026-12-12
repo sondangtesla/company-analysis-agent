@@ -17,6 +17,7 @@ export type BatchSummary = Schemas["BatchSummary"];
 export type BatchDetail = Schemas["BatchDetail"];
 export type ReviewItemReport = Schemas["ReviewItemReport"];
 export type ModuleCode = ReviewItemReport["modules"][number];
+export type ComparisonDetail = Schemas["ComparisonDetail"];
 
 /** Error body of FastAPI (`ErrorResponse` or validation details) turned into one readable line. */
 export function errorMessage(error: unknown): string {

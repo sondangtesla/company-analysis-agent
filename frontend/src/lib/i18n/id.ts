@@ -9,6 +9,7 @@ export const id = {
   nav: {
     watchlist: "Watchlist",
     batches: "Batch review",
+    compare: "Bandingkan",
   },
   /** Risk flags (D4.26): short label and sentence per flag code; v = numbers read from the stored message. */
   flag: {
@@ -514,6 +515,44 @@ export const id = {
     toBatch: "Lihat batch",
   },
 
+  compare: {
+    title: "Bandingkan perusahaan",
+    intro: "Fakta diambil dari review terakhir tiap perusahaan. Tidak ada pemenang; keputusan tetap di tangan analis.",
+    companies: "Perusahaan (pilih 2 sampai 4)",
+    noCandidates: "Belum ada perusahaan dengan review selesai.",
+    reviewed: (date: string) => `direview ${date}`,
+    need: "Kebutuhan bisnis",
+    needHint: "Satu kalimat, 10 sampai 300 karakter. Contoh: mitra distribusi untuk kontrak dua tahun.",
+    submit: (n: number) => `Bandingkan (${n} perusahaan)`,
+    submitting: "Membuat perbandingan…",
+    cost: "Setiap perbandingan memanggil model untuk menulis narasi.",
+    needOf: "Kebutuhan",
+    createdAt: (date: string) => `dibuat ${date}`,
+    warnings: "Perhatikan sebelum membandingkan",
+    facts: "Tabel fakta",
+    fact: "Fakta",
+    criticalGroup: "Perlu perhatian (kritis)",
+    otherGroup: "Fakta lainnya",
+    critical: "kritis",
+    stronger: "lebih kuat",
+    weaker: "lebih lemah",
+    markNote:
+      "Lebih kuat atau lebih lemah hanya ditandai bila selisih skor minimal 10 poin. Tanda – berarti tidak ada catatan untuk perusahaan itu.",
+    more: "Selengkapnya",
+    less: "Ringkas",
+    openReport: "Buka laporan",
+    narrative: "Narasi",
+    queued: "Narasi sedang ditulis. Halaman ini memperbarui otomatis.",
+    failed: "Narasi tidak tersedia. Tabel fakta di atas tetap bisa dipakai.",
+    strengths: "Kekuatan",
+    weaknesses: "Kelemahan",
+    tradeoff: "Timbal balik",
+    needFit: "Terhadap kebutuhan",
+    differences: "Perbedaan utama",
+    none: "Tidak ada yang dicatat.",
+    basis: (n: number) => `Dasar: ${n} fakta`,
+    disclaimer: "Narasi ditulis oleh model bahasa dan bisa keliru. Tabel fakta adalah acuannya.",
+  },
 };
 
 export type Dictionary = typeof id;

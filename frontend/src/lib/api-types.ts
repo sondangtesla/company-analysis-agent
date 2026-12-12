@@ -475,6 +475,95 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/comparisons/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Comparison Candidates */
+        get: operations["comparison_candidates_comparisons_candidates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/comparisons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Comparison
+         * @description Store the fact sheet of 2-4 companies and ask n8n for the narrative. When n8n is unreachable the facts are
+         *     still stored and the response carries a warning.
+         */
+        post: operations["create_comparison_comparisons_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/comparisons/{comparison_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Comparison */
+        get: operations["comparison_comparisons__comparison_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/comparisons/{comparison_id}/narrative": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Comparison Narrative */
+        post: operations["post_comparison_narrative_comparisons__comparison_id__narrative_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/comparisons/{comparison_id}/failure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Comparison Failure */
+        post: operations["post_comparison_failure_comparisons__comparison_id__failure_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -497,6 +586,13 @@ export interface components {
             relevance_reason?: string | null;
             /** Query */
             query?: string | null;
+        };
+        /** AspectMark */
+        AspectMark: {
+            /** Stronger */
+            stronger: string[];
+            /** Weaker */
+            weaker: string[];
         };
         /** AssessmentOut */
         AssessmentOut: {
@@ -868,6 +964,16 @@ export interface components {
             /** Section */
             section?: string | null;
         };
+        /** Claim */
+        Claim: {
+            /** Text */
+            text: string;
+            /**
+             * Fact Ids
+             * @description Ids from the fact sheet that support the text
+             */
+            fact_ids: string[];
+        };
         /** CompanyDetail */
         CompanyDetail: {
             /** Ticker */
@@ -892,6 +998,21 @@ export interface components {
             relationship_assessments: components["schemas"]["RelationshipAssessment"][];
             /** Reviews */
             reviews: components["schemas"]["CompanyReview"][];
+        };
+        /** CompanyNarrative */
+        CompanyNarrative: {
+            /** Ticker */
+            ticker: string;
+            /** Strengths */
+            strengths: components["schemas"]["Claim"][];
+            /**
+             * Weaknesses
+             * @description Cites every critical fact of the company
+             */
+            weaknesses: components["schemas"]["Claim"][];
+            tradeoff: components["schemas"]["Claim"];
+            /** Need Fit */
+            need_fit: components["schemas"]["Claim"][];
         };
         /** CompanyProfile */
         CompanyProfile: {
@@ -971,6 +1092,143 @@ export interface components {
             final_decision?: ("PROCEED" | "PROCEED_WITH_CONDITIONS" | "DO_NOT_PROCEED" | "CONTINUE" | "CONTINUE_WITH_CONDITIONS" | "TERMINATE") | null;
             /** Decided At */
             decided_at?: string | null;
+        };
+        /** ComparedCompany */
+        ComparedCompany: {
+            /** Ticker */
+            ticker: string;
+            /** Company Name */
+            company_name?: string | null;
+            /** Sector */
+            sector?: string | null;
+            /**
+             * Review Id
+             * Format: uuid
+             */
+            review_id: string;
+            /** Modules */
+            modules: ("L1" | "L2" | "L3")[];
+            /** Reviewed At */
+            reviewed_at?: string | null;
+        };
+        /**
+         * ComparisonCandidate
+         * @description A company with a completed review; the latest one is what a comparison uses.
+         */
+        ComparisonCandidate: {
+            /** Ticker */
+            ticker: string;
+            /** Company Name */
+            company_name: string;
+            /** Sector */
+            sector?: string | null;
+            /**
+             * Review Id
+             * Format: uuid
+             */
+            review_id: string;
+            /** Reviewed At */
+            reviewed_at?: string | null;
+            /** Modules */
+            modules: ("L1" | "L2" | "L3")[];
+            /** Risk Level */
+            risk_level?: ("LOW" | "MEDIUM" | "HIGH") | null;
+        };
+        /** ComparisonCreated */
+        ComparisonCreated: {
+            /**
+             * Comparison Id
+             * Format: uuid
+             */
+            comparison_id: string;
+            /** Dispatched */
+            dispatched: boolean;
+            /** Warning */
+            warning?: string | null;
+        };
+        /** ComparisonDetail */
+        ComparisonDetail: {
+            /**
+             * Comparison Id
+             * Format: uuid
+             */
+            comparison_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Business Need */
+            business_need: string;
+            /** Tickers */
+            tickers: string[];
+            facts: components["schemas"]["ComparisonSheet"];
+            narrative?: components["schemas"]["ComparisonNarrative"] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "completed" | "failed";
+            /** Error Message */
+            error_message?: string | null;
+            /** Llm Usage */
+            llm_usage?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** ComparisonFact */
+        ComparisonFact: {
+            /** Id */
+            id: string;
+            /** Ticker */
+            ticker: string;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+            /** Critical */
+            critical: boolean;
+        };
+        /** ComparisonIn */
+        ComparisonIn: {
+            /** Tickers */
+            tickers: string[];
+            /**
+             * Business Need
+             * @description One sentence: what the analyst needs these companies for
+             */
+            business_need: string;
+        };
+        /** ComparisonNarrative */
+        ComparisonNarrative: {
+            /** Companies */
+            companies: components["schemas"]["NarrativeCompany"][];
+            /** Key Differences */
+            key_differences: components["schemas"]["NarrativeClaim"][];
+        };
+        /** ComparisonNarrativeOut */
+        ComparisonNarrativeOut: {
+            /** Companies */
+            companies: components["schemas"]["CompanyNarrative"][];
+            /** Key Differences */
+            key_differences: components["schemas"]["Claim"][];
+            /** Llm Usage */
+            llm_usage?: components["schemas"]["LlmUsageIn"][] | null;
+        };
+        /** ComparisonSheet */
+        ComparisonSheet: {
+            /** Companies */
+            companies: components["schemas"]["ComparedCompany"][];
+            /** Facts */
+            facts: components["schemas"]["ComparisonFact"][];
+            /** Marks */
+            marks: {
+                [key: string]: components["schemas"]["AspectMark"];
+            };
+            /** Warnings */
+            warnings: string[];
         };
         /** CreatedItem */
         CreatedItem: {
@@ -1534,6 +1792,25 @@ export interface components {
             relative_volatility?: string | null;
             /** Relative Drawdown 90D */
             relative_drawdown_90d?: string | null;
+        };
+        /** NarrativeClaim */
+        NarrativeClaim: {
+            /** Text */
+            text: string;
+            /** Fact Ids */
+            fact_ids: string[];
+        };
+        /** NarrativeCompany */
+        NarrativeCompany: {
+            /** Ticker */
+            ticker: string;
+            /** Strengths */
+            strengths: components["schemas"]["NarrativeClaim"][];
+            /** Weaknesses */
+            weaknesses: components["schemas"]["NarrativeClaim"][];
+            tradeoff: components["schemas"]["NarrativeClaim"];
+            /** Need Fit */
+            need_fit: components["schemas"]["NarrativeClaim"][];
         };
         /**
          * PageSelectionIn
@@ -4599,6 +4876,492 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["DecisionsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    comparison_candidates_comparisons_candidates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComparisonCandidate"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_comparison_comparisons_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComparisonIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComparisonCreated"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    comparison_comparisons__comparison_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                comparison_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComparisonDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    post_comparison_narrative_comparisons__comparison_id__narrative_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Webhook-Secret"?: string | null;
+            };
+            path: {
+                comparison_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComparisonNarrativeOut"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    post_comparison_failure_comparisons__comparison_id__failure_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Webhook-Secret"?: string | null;
+            };
+            path: {
+                comparison_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FailureIn"];
             };
         };
         responses: {

@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 const LINKS = [
   { href: "/", label: t.nav.watchlist, match: (p: string) => p === "/" || p.startsWith("/companies") },
   { href: "/batches", label: t.nav.batches, match: (p: string) => p.startsWith("/batches") || p.startsWith("/reports") },
+  { href: "/compare", label: t.nav.compare, match: (p: string) => p.startsWith("/compare") },
 ];
 
 /** Reads the URL, so the layout renders it inside <Suspense> (Cache Components). */
