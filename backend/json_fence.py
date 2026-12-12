@@ -1,11 +1,13 @@
 """Strips a Markdown code fence around the JSON body of the module-output endpoints (D3.13).
 
 The n8n agents return their output as text. Models sometimes wrap the JSON in ```json ... ```; without this
-step such a body fails JSON parsing and costs one of the three validation attempts. Only a fence around the
+step such a body fails JSON parsing and costs one of the three validation attempts. n8n's HTTP client encodes
+such a body, which is not valid JSON, as one JSON string; that form is unwrapped too. Only a fence around the
 whole body is removed; anything else is passed through unchanged, so real errors still reach the validator.
 """
 from __future__ import annotations
 
+import json
 import re
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -20,6 +22,12 @@ def strip_json_fence(raw: bytes) -> bytes:
         text = raw.decode("utf-8").strip()
     except UnicodeDecodeError:
         return raw
+    if text.startswith('"'):
+        try:
+            decoded = json.loads(text)
+        except ValueError:
+            return raw
+        text = decoded.strip() if isinstance(decoded, str) else text
     match = FENCE.match(text)
     return match.group("body").strip().encode("utf-8") if match else raw
 

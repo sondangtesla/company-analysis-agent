@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from schemas import AssessmentOut, DocumentAnalysisOut, SelectionChoices, WebResearchOut
+from schemas import AssessmentOut, ComparisonNarrativeOut, DocumentAnalysisOut, SelectionChoices, WebResearchOut
 from json_fence import strip_json_fence
 
 PROMPTS = Path(__file__).resolve().parents[2] / "n8n" / "prompts"
@@ -28,6 +28,7 @@ def example(name: str) -> dict:
     ("document_analysis.md", DocumentAnalysisOut),
     ("synthesis.md", AssessmentOut),
     ("page_selection.md", SelectionChoices),
+    ("comparison.md", ComparisonNarrativeOut),
 ])
 def test_example_output_is_valid(name, model):
     model.model_validate(example(name))
@@ -36,3 +37,14 @@ def test_example_output_is_valid(name, model):
 def test_fenced_example_still_parses():
     raw = "```json\n" + json.dumps(example("synthesis.md")) + "\n```"
     AssessmentOut.model_validate(json.loads(strip_json_fence(raw.encode())))
+
+
+def test_comparison_workflow_carries_the_prompt():
+    """WF-E must send the system message written in the prompt file, and name no word the validator rejects as allowed."""
+    prompt = (PROMPTS / "comparison.md").read_text(encoding="utf-8")
+    system = re.search(r"## System message\n\n```text\n(?P<body>.*?)\n```", prompt, re.DOTALL).group("body")
+    workflow = json.loads((PROMPTS.parent / "workflows" / "wf_e_comparison.json").read_text(encoding="utf-8"))
+    agent = next(n for n in workflow["nodes"] if n["type"].endswith(".agent"))
+    assert agent["parameters"]["options"]["systemMessage"] == system
+    assert "llm_usage" not in example("comparison.md")
+

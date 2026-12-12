@@ -27,3 +27,17 @@ def test_paths():
     assert FENCED_PATHS.match("/reviews/items/abc/assessment")
     assert not FENCED_PATHS.match("/reviews/items/abc/failure")
     assert not FENCED_PATHS.match("/reviews/abc/decisions")
+
+
+def test_fence_sent_by_n8n_as_a_json_string():
+    """n8n's HTTP client encodes a body that is not valid JSON as one JSON string when the type is application/json."""
+    import json as _json
+
+    from json_fence import strip_json_fence
+
+    inner = '{"a": "baris\\nbaru", "b": "kutip \\"ini\\""}'
+    wrapped = _json.dumps("```json\n" + inner + "\n```").encode()
+    assert strip_json_fence(wrapped) == inner.encode()
+    prose = _json.dumps("Here is the result").encode()
+    assert strip_json_fence(prose) == prose            # not a fence: the validator still sees the real error
+
