@@ -41,7 +41,7 @@
 - [ ] L3 citations of WIKA and GOTO checked by hand (share correct).
 - [ ] AKRA: selected pages vs the stored full-report result.
 - [ ] Consistency: 3 case studies, 3 runs each, agreement of `risk_level` and `recommendation`.
-- [ ] Cost and duration per module from `llm_usage` (set the correct prices in `.env` first).
+- [x] Cost and duration per module (`python -m usage_report`, results in `docs/evaluation.md`). Gemini and embedding cost measured; OpenAI agents not recorded by n8n. **Still open:** the real Gemini price per model in `.env`, then rerun.
 - [x] Comparison neutrality results (`docs/evaluation.md`, 12 Dec).
 
 ## Part 6: docs and demo

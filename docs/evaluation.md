@@ -46,3 +46,36 @@ The one WIKA strength (run 2) is "new contracts were won", taken from a news sum
 - Run 4 words WIKA's missing price and risk scores as "not checked". They are not computed because the shares do not trade; the flag for that is listed in the same sentence.
 - A comparison uses the latest completed review of each company. A newer review without L3 therefore hides an earlier document analysis; the page shows the modules of each review and warns when they differ.
 - One reader (the builder) judged the contradictions; no second reader.
+
+## Cost and duration per module (2026-12-12)
+
+Produced by `python -m usage_report` (run it in the `api` container: `docker compose run --rm api python -m usage_report`). Read-only. Cost = token counts stored in `review.items.llm_usage` times the `*_PRICE_*` values in `.env`; duration = run time of the module workflows in the n8n execution history. 54 review items, 44 with recorded usage.
+
+### Cost (Gemini and embeddings; provisional prices)
+
+| Module | Model | Reviews | Input tokens | Output tokens | Cost (USD) |
+|---|---|---|---|---|---|
+| L3 document analysis | gemini-3.5-flash-lite | 1 | 245,152 | 1,304 | 0.1888 |
+| L3 document analysis | gemini-3.6-flash | 5 | 1,321,272 | 24,726 | 1.0837 |
+| L3 document analysis | gemini-3.8-flash | 2 | 165,897 | 13,800 | 0.1762 |
+| L3 page selection | gemini-3.5-flash-lite | 2 | 19,675 | 324 | 0.0160 |
+| L2/L3 insight embeddings | text-embedding-3-small | 44 | 41,170 | 0 | 0.0062 |
+
+- Per review with a document analysis: 0.22 USD (3.6-flash, full report of about 270k tokens), 0.09 USD (3.8-flash, selected pages only). With page selection the input of AKRA fell from 245k tokens (full report, 8 Dec) to 57k (selected pages, 11 Dec); WIKA took 108k.
+- Two reviews reused a stored result and made no Gemini call.
+- **Not measured:** the OpenAI agents (C1 web research, C3 synthesis, WF-E). n8n does not expose their token counts (D3.32), so there is no figure per module; the OpenAI Usage page is the only source. `docs/llm-usage-and-cost.md` holds an estimate.
+- **The Gemini price in `.env` is one price for every model**, so the cost of `flash-lite` and `flash` is not separated. Treat the dollar figures as provisional until the real prices per model are set; the token counts are exact.
+
+### Duration (median, fastest and slowest successful run)
+
+| Workflow | Covers | Runs | Failed | Median | Fastest | Slowest |
+|---|---|---|---|---|---|---|
+| C1 | L2 web research | 51 | 13 | 1m11s | 0m02s | 2m12s |
+| C2 | L3 document analysis, stored | 8 | 24 | 2m38s | 1m27s | 5m27s |
+| C2 | L3, stored result reused | 2 | 0 | 0m01s | 0m01s | 0m01s |
+| C3 | final verdict | 35 | 3 | 0m40s | 0m15s | 0m49s |
+| WF-E | comparison narrative | 7 | 0 | 0m46s | 0m36s | 0m50s |
+
+- n8n marks every C2 run that reaches a Return node as a success, so the report reads the last node: of 31 such runs only 8 stored an analysis, 17 ended with a failed analysis, 2 reused a result, 3 stopped to ask for approval and 1 ended elsewhere. Failed C2 runs are the 7 n8n errors plus the 17 failed analyses. The cause of each failure is not read (Gemini unavailable or over its limit were the usual ones).
+- The time includes waiting for the model and retries; the early runs of 7 to 8 Dec were made while the model and prompts were still changing, so the failures say little about the final design.
+- L1 is Python and has no workflow; the daily pipeline is not a module.
