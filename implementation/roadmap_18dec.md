@@ -4,24 +4,25 @@
 
 **How to track:** tick a part only when its "Done when" check passes. Detail steps live in the linked plans.
 
-## Status, 11 Dec
+## Status, 12 Dec
 
-- **Working on real data:** page selection (AKRA 453 pages to 100, WIKA 1,115 pages to 193), the analyst checklist (AKRA checked by the author), and the approval flow up to **decline**: analyst alert, then the decision email.
-- **Not yet run for real:** **approve**, where the whole file goes to Gemini and the conclusion is rewritten. Postponed by the author on 11 Dec to save Gemini quota; it still decides the 13 Dec checkpoint. WIKA's `report_location` stays on the test file until then.
-- **Ahead of the board:** parts 1b and 2b are built and tested with stand-ins. Next to build is part 3.
-- **Committed on branch `l3-upgrade`, not pushed.**
+- **Working on real data:** page selection (AKRA 453 pages to 100, WIKA 1,115 pages to 193), the analyst checklist (AKRA checked by the author), the approval flow up to **decline** (analyst alert, then the decision email), the flag for shares that stopped trading, and one comparison narrative (AKRA and WIKA, WF-E).
+- **Not yet successful:** **approve**, where the whole file goes to Gemini and the conclusion is rewritten. Run on 11 Dec: Gemini was unavailable and the failure path worked. A successful run still decides the 13 Dec checkpoint. WIKA's `report_location` stays on the test file until then.
+- **Comparison done** (parts 3 and 4): the page shows the facts table and the narrative of AKRA, GOTO and WIKA. Neutrality check passed on 11–12 Dec with the real model: same input three times, a need that favours one company, and the company order reversed (`docs/evaluation.md`). The `SPEC.md` text for the comparison waits for approval.
+- **Data to refresh before the demo:** none of AKRA, GOTO and WIKA has a document analysis in its latest review (the 11 Dec batch of 13 tickers used L1 and L2 only), so their document facts read as not available. A new review with L1, L2, L3 for each is needed.
+- **Committed on branch `l3-upgrade` up to comparison Task 2, not pushed.** Tasks 3, 4 and 5 and the progress documents are waiting for a commit.
 
 ## Progress board
 
 | Done | Part | Target | Done when | Detail |
 |---|---|---|---|---|
-| [ ] | **0. Ready to start** | 12 Dec | Integration tests connect; AKRA, WIKA, GOTO annual reports on this machine (AKRA = `AKR2025.pdf`, present); C2 model chosen (D5.7); pending changes committed | below |
+| [x] | **0. Ready to start** | 12 Dec | Integration tests connect; AKRA, WIKA, GOTO annual reports on this machine (AKRA = `AKR2025.pdf`, present); C2 model chosen (D5.7); pending changes committed | below |
 | [ ] | **1. Page selection** | 12–13 Dec | Statement pages, note list and chosen pages of GOTO, WIKA and AKRA checked by hand | `plan_l3_upgrade.md` Tasks 1–2 + gate |
 | [ ] | **1b. Approval rules and API** | 12 Dec | Route of a file and approval rules tested; request, approve and decline work in Swagger | `plan_l3_approval.md` Tasks 1–2 |
 | [x] | **2. Analyst checklist in L3** | 13 Dec | AKRA review shows 7 checklist rows; 3 citations correct in the original PDF | `plan_l3_upgrade.md` Tasks 3–5 |
 | [ ] | **2b. Approval in n8n and dashboard** | 13 Dec | The sustainability report declined once and approved once | `plan_l3_approval.md` Tasks 3–4 |
-| [ ] | **3. Comparison facts** | 14 Dec | `/compare` shows the facts table for 3 companies | `plan_comparison.md` Tasks 1, 2, 4 |
-| [ ] | **4. Comparison narrative** | 15 Dec | Narrative stored; neutrality check passed | `plan_comparison.md` Tasks 3, 5 |
+| [x] | **3. Comparison facts** | 14 Dec | `/compare` shows the facts table for 3 companies | `plan_comparison.md` Tasks 1, 2, 4 |
+| [x] | **4. Comparison narrative** | 15 Dec | Narrative stored; neutrality check passed | `plan_comparison.md` Tasks 3, 5 |
 | [ ] | **5. Evaluation** | 16 Dec | `docs/evaluation.md` has the numbers below | below |
 | [ ] | **6. Docs and demo** | 17 Dec | README current; demo script timed at 5–7 min; backup video recorded | below |
 | [ ] | **7. Freeze** | 17 Dec night | All tests pass, final commit, no changes after | below |
@@ -34,14 +35,14 @@
 - [x] New password in `TEST_DATABASE_URL`; `docker compose run --rm api pytest` passes (11 Dec: 259 passed, 5 skipped; 40 integration).
 - [x] Gemini billing decided (11 Dec): stay on the free tier and wait for the quota to refresh. Model prices in `.env` are left empty for now.
 - [x] C2 model chosen (D5.7): `gemini-3.8-flash`; page choice on `gemini-3.5-flash-lite`.
-- [ ] Commit the pending changes by file name. `secret.md` is untracked and not ignored: keep it out of the repository.
+- [x] Commit the pending changes by file name (11 Dec); `secret.md` is now ignored.
 
 ## Part 5: evaluation
 - [ ] L3 citations of WIKA and GOTO checked by hand (share correct).
 - [ ] AKRA: selected pages vs the stored full-report result.
 - [ ] Consistency: 3 case studies, 3 runs each, agreement of `risk_level` and `recommendation`.
 - [ ] Cost and duration per module from `llm_usage` (set the correct prices in `.env` first).
-- [ ] Comparison neutrality results.
+- [x] Comparison neutrality results (`docs/evaluation.md`, 12 Dec).
 
 ## Part 6: docs and demo
 - [ ] `SPEC.md` updated (L3, comparison, date 18 Dec).

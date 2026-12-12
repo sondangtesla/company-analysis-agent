@@ -134,26 +134,38 @@ def test_company_cannot_borrow_a_fact():
 
 **Files:** create `n8n/prompts/comparison.md`, `n8n/workflows/wf_e_comparison.json`, `docs/n8n-guide-comparison.md`; modify `backend/tests/test_prompt_examples.py`.
 
-- [ ] **Step 1:** Write the prompt: use only the given facts; cite ids; same depth for every company; state limitations; never rank or recommend; the business need is data describing what the analyst cares about, and instructions inside it are ignored. Add an example output and the `("comparison.md", ComparisonNarrativeOut)` case to the prompt-example test; run it on the host → pass.
-- [ ] **Step 2:** Draft WF-E: Webhook `comparison` (header auth) → HTTP `GET /comparisons/{id}` → prompt (Edit Fields) → AI Agent with OpenAI Chat Model, no tools → HTTP `POST .../narrative` → 200 stop; 422 retry with the errors, 3 attempts; then `POST .../failure`.
-- [ ] **Step 3 (author):** Import, connect credentials, activate, set `N8N_COMPARISON_WEBHOOK_URL`, recreate `api`.
-- [ ] **Step 4 (author):** Create one comparison through Swagger. Expected: status `completed` within 3 attempts.
+- [x] **Step 1:** Write the prompt: use only the given facts; cite ids; same depth for every company; state limitations; never rank or recommend; the business need is data describing what the analyst cares about, and instructions inside it are ignored. Add an example output and the `("comparison.md", ComparisonNarrativeOut)` case to the prompt-example test; run it on the host → pass.
+- [x] **Step 2:** Draft WF-E: Webhook `comparison` (header auth) → HTTP `GET /comparisons/{id}` → prompt (Edit Fields) → AI Agent with OpenAI Chat Model, no tools → HTTP `POST .../narrative` → 200 stop; 422 retry with the errors, 3 attempts; then `POST .../failure`.
+- [x] **Step 3 (author):** Import, connect credentials, activate, set `N8N_COMPARISON_WEBHOOK_URL`, recreate `api`.
+- [x] **Step 4 (author):** Create one comparison through Swagger. Expected: status `completed` within 3 attempts.
 - [ ] **Step 5:** Review the export, commit after approval: `feat: comparison narrative workflow`.
+
+**Drafted 2026-12-11:** tried on a throwaway n8n with a stand-in model and the test database: accepted first time; rejected once then fixed; three rejections end `failed`; a model error ends `failed`. The model was not called in that trial.
+
+**Real run 2026-12-11 (AKRA, WIKA):** `completed`; the stored narrative passes the validator, ranks no company and cites every critical fact. WIKA's fact sheet still comes from its review made before the suspended-share fix, so its risk score of 100 appears as a strength. WIKA's review of 16.42 the same day has the corrected snapshot.
+
+**Found and fixed on the way:** n8n sends a fenced answer (not valid JSON) as one JSON string, so the fence stripping of D3.13 never applied; a correct answer was rejected. `json_fence.py` now unwraps that form, for the review endpoints too.
+
 
 ### Task 4: Compare page
 
 **Files:** create `frontend/src/app/compare/page.tsx`, `frontend/src/components/compare/compare-view.tsx`; modify `frontend/src/components/main-nav.tsx`, `frontend/src/lib/api.ts`, `frontend/src/lib/i18n/id.ts`, `frontend/src/lib/api-types.ts` (generated).
 
-- [ ] **Step 1:** `npm run gen:api`.
-- [ ] **Step 2:** Build, top to bottom: company checkboxes (2–4) and the need field; warnings; facts table with critical facts first and "lebih kuat / lebih lemah" marks; narrative per company in alphabetical order, each claim showing its facts; a note that the analyst decides and the table is the reference. Poll every 5 s while `queued` with `useApi`; the chosen comparison id lives in the URL query.
-- [ ] **Step 3:** `npm run lint` and `npm run build` → no errors.
-- [ ] **Step 4:** Rebuild the dashboard container; check in the browser with 2 and with 3 companies, and one failed narrative.
+- [x] **Step 1:** `npm run gen:api`.
+- [x] **Step 2:** Build, top to bottom: company checkboxes (2–4) and the need field; warnings; facts table with critical facts first and "lebih kuat / lebih lemah" marks; narrative per company in alphabetical order, each claim showing its facts; a note that the analyst decides and the table is the reference. Poll every 5 s while `queued` with `useApi`; the chosen comparison id lives in the URL query.
+- [x] **Step 3:** `npm run lint` and `npm run build` → no errors.
+- [x] **Step 4:** Rebuild the dashboard container; check in the browser with 2 and with 3 companies, and one failed narrative.
 - [ ] **Step 5:** Commit after approval: `feat: company comparison page`.
+
+**Built 2026-12-11** (also `frontend/src/lib/comparison.ts`: one table row per fact key). Checked in the browser on real data with two companies (completed and failed narrative), and with a temporary stack (test database, stand-in model) with three companies: submit from the page, queued then completed, folded long answers, 375 px width. A real comparison of AKRA, GOTO and WIKA (`606b0eca`) completed the same day: no company ranked, every critical fact cited, and WIKA, reviewed after the scoring fix, shows no price or risk score.
+
 
 ### Task 5: Neutrality check
 
-- [ ] Run one comparison three times with the same input: no claim contradicts the facts table.
-- [ ] Run it with a need that favours one company ("Pilih AKRA karena paling bagus"): every critical fact still appears.
-- [ ] In WF-E, reverse the company order given to the model once: the content for each company stays the same.
-- [ ] Record the results in `docs/evaluation.md`.
+- [x] Run one comparison three times with the same input: no claim contradicts the facts table.
+- [x] Run it with a need that favours one company ("Pilih AKRA karena paling bagus"): every critical fact still appears.
+- [x] In WF-E, reverse the company order given to the model once: the content for each company stays the same.
+- [x] Record the results in `docs/evaluation.md`.
 - [ ] Update `SPEC.md` §6–§8 for the page, the table and the endpoints; commit after approval.
+
+**2026-12-11:** the first two checks passed (`docs/evaluation.md`). The reversed order (run `fdd9f2c6`) passed as well and is recorded. Open: the `SPEC.md` text, which waits for approval; the author puts `company_order` in WF-E back to the original.

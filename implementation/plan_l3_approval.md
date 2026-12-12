@@ -154,3 +154,5 @@ Steps 1 to 3 done on 2026-12-11. Checked with a throwaway n8n, the test database
 
 **Author test, 2026-12-11 (WIKA, 340-page sustainability report):** the approval was requested and declined twice, and the author confirmed the emails behave as intended. **Approve has not been run on the real instance** (monthly allowance 3 of 3 left), so Task 3 step 4 and Task 5 step 4 stay open.
 
+**Author test, 2026-12-11, approve (WIKA):** C2 uploaded the file and asked Gemini; all three rounds answered *Service unavailable* and the run ended after 14 minutes, just inside the 15-minute limit. The failure path worked on the real instance (request `failed`, first conclusion kept, analyst alert sent again). The author then declined and the decision email followed. A successful approve is still open. To discuss: the 15-minute limit leaves little room for three slow rounds.
+

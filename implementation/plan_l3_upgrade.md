@@ -138,7 +138,7 @@ def test_long_file_without_statements_is_too_long():
 - [x] **Step 3:** Implement; add `L3_PAGE_CAP` to `config.py`.
 - [x] **Step 4:** Same command → 7 passed (9 with the receivables and bilingual-heading tests added during the work). Checked on real reports: GOTO 37 of 37 notes, statements from page 334, notes from 358; WIKA 60 of 60 notes, statements from page 894, notes from 915.
 - Second round on seven more files (AKR annual and interim, Astra, BCA, Telkom, UNVR and WIKA interim): eight of the nine reports now read with no gap in the note numbers; UNVR is a scan without text and is sent whole. Rules changed: the notes header may wrap and the statement-page footnote is ignored; no trimming when the cash flow statement is not before the notes or no note heading is read; "kegiatan" counts like "aktivitas"; the statement of financial position stands in for an image-only contents page; wrapped and bracketed note titles are read in full; the fallback also takes `hutang`, `obligasi` and `ikatan`. 17 tests.
-- [ ] **Step 5:** Commit after approval: `feat: read report structure and select pages`.
+- [x] **Step 5:** Commit after approval: `feat: read report structure and select pages`. Committed in `658b894`.
 
 ### Task 2: PDF handling, endpoints, selection prompt and command line
 
@@ -201,7 +201,7 @@ Changed while building (2026-12-11):
 - The command line takes `--choices-file` (PowerShell strips the quotes of inline JSON) and also writes `<name>.selected.pdf`.
 - Rebuilding the API image upgraded the unpinned libraries; all tests pass with the new versions.
 
-- [ ] **Step 7:** Commit after approval: `feat: page selection endpoints`.
+- [x] **Step 7:** Commit after approval: `feat: page selection endpoints`. Committed in `658b894`.
 
 ### Gate between Task 2 and Task 3: real reports
 
@@ -275,7 +275,7 @@ Done on 2026-12-11 (246 tests and 30 database tests pass). Changed while buildin
 - The checklist section, output shape and example of `document_analysis.md` were added here (part of Task 4 Step 1), because the prompt example is a test of this endpoint.
 - Until Task 4 is imported, the current C2 sends no checklist and its L3 result is rejected with 422.
 
-- [ ] **Step 5:** Commit after approval: `feat: analyst checklist and original page citations`.
+- [x] **Step 5:** Commit after approval: `feat: analyst checklist and original page citations`. Committed in `7a8af57`.
 
 ### Task 4: Prompt and C2 workflow
 
@@ -301,7 +301,7 @@ Done on 2026-12-11. Checked with a copy of C2 in a throwaway n8n, with stand-ins
 - [x] **Step 5 (author):** Run the AKRA review. Expected: `Return stored`; checklist has 7 rows; three checked page citations are correct in the **original** PDF.
 Real run on 2026-12-11 (AKRA, review ea5c4f9d): stored, 100 of 453 pages, 7 of 7 checklist items found, three figures match yfinance, no section missing. The author checked the cited pages. The export of the running C2 matches the file in the repository.
 
-- [ ] **Step 6:** Review the export, commit after approval: `feat: C2 analyses selected pages`.
+- [x] **Step 6:** Review the export, commit after approval: `feat: C2 analyses selected pages`. Committed in `7a8af57`.
 
 ### Task 5: Report page
 
@@ -313,4 +313,4 @@ Real run on 2026-12-11 (AKRA, review ea5c4f9d): stored, 100 of 453 pages, 7 of 7
 - [x] **Step 4:** `docker compose up -d --build dashboard`; check one new and one old report in the browser.
 Done on 2026-12-11. The note also lists sections that did not fit the page limit. An old report was checked on the real dashboard; the checklist and page note were checked with a temporary dashboard copy reading sample data, because no review with a checklist is stored yet.
 
-- [ ] **Step 5:** Commit after approval: `feat: show analyst checklist on the report page`.
+- [x] **Step 5:** Commit after approval: `feat: show analyst checklist on the report page`. Committed in `7a8af57`.
