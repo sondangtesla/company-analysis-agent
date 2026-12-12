@@ -8,7 +8,7 @@
 
 - **Working on real data:** page selection (AKRA 453 pages to 100, WIKA 1,115 pages to 193), the analyst checklist (AKRA checked by the author), the approval flow up to **decline** (analyst alert, then the decision email), the flag for shares that stopped trading, and one comparison narrative (AKRA and WIKA, WF-E).
 - **Not yet successful:** **approve**, where the whole file goes to Gemini and the conclusion is rewritten. Run on 11 Dec: Gemini was unavailable and the failure path worked. A successful run still decides the 13 Dec checkpoint. WIKA's `report_location` stays on the test file until then.
-- **Comparison done** (parts 3 and 4): the page shows the facts table and the narrative of AKRA, GOTO and WIKA. Neutrality check passed on 11–12 Dec with the real model: same input three times, a need that favours one company, and the company order reversed (`docs/evaluation.md`). The `SPEC.md` text for the comparison waits for approval.
+- **Comparison done** (parts 3 and 4): the page shows the facts table and the narrative of AKRA, GOTO and WIKA. Neutrality check passed on 11–12 Dec with the real model: same input three times, a need that favours one company, and the company order reversed (`docs/evaluation.md`). The comparison is in `SPEC.md` (§5.9, §6–§8); commit pending.
 - **Data to refresh before the demo:** none of AKRA, GOTO and WIKA has a document analysis in its latest review (the 11 Dec batch of 13 tickers used L1 and L2 only), so their document facts read as not available. A new review with L1, L2, L3 for each is needed.
 - **Committed on branch `l3-upgrade` up to comparison Task 2, not pushed.** Tasks 3, 4 and 5 and the progress documents are waiting for a commit.
 

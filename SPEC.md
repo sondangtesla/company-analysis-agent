@@ -197,13 +197,23 @@ Served by FastAPI at `/mcp` (streamable HTTP), consumed by the synthesis agent t
 
 Every call requires the `X-Webhook-Secret` header.
 
+### 5.9 Company comparison
+- The analyst chooses 2 to 4 companies that have a completed review and states the business need in one sentence (10 to 300 characters).
+- Python builds a fact sheet from the **latest completed review** of each company. Companies are listed alphabetically and get the same facts; a missing value reads "tidak tersedia".
+- Per score aspect (price, risk, profitability, leverage, cash flow) a company is marked stronger or weaker only when the highest and lowest score differ by at least 10 points; a company within 10 points of the highest is stronger, within 10 of the lowest weaker.
+- Critical facts: HIGH flags, an auditor's opinion other than unqualified, going-concern doubt, diligence gaps, an unreliable score, AI risk level HIGH.
+- Warnings are shown when sectors, score profiles or review modules differ, or the reviews are more than 30 days apart.
+- A narrative (n8n workflow WF-E, OpenAI, no tools; webhook `N8N_COMPARISON_WEBHOOK_URL`) describes strengths, weaknesses, the trade-off and the fit to the need per company, and the key differences. It never ranks or recommends a company; the analyst decides.
+- The narrative is validated like every AI output (§5.6, max 3 attempts): exactly the compared companies, every claim cites fact ids of its own company, numbers come from the cited facts, no ranking wording, every critical fact cited as a weakness. A failed narrative leaves the fact sheet usable. The fact sheet is stored as it was when the comparison was made.
+
 ## 6. Analyst Dashboard (Next.js)
 1. **Watchlist:** status, total score + band, latest signals, open events, suggested modules, last decision; filters for status, suggestion, Altman zone, beta range and relative-drawdown range; select tickers + modules (suggested modules pre-selected) → Run review.
 2. **Ticker detail:** price chart with the IHSG comparison line, aspect scores, ratio trends, flags, data-quality issues, review history.
 3. **Review batches:** batch status and per-ticker results.
 4. **Report:** module outputs with citations, L3 checks (figures match, auditor's opinion, going concern), event-study results, Gemini Notebook link, recommendation, final decision.
+5. **Compare:** choose 2 to 4 reviewed companies and state the need; warnings, the fact table (critical facts first, stronger/weaker marks) and the narrative with the facts behind every claim. The comparison on screen is part of the URL (`/compare?id=`).
 
-UI text in Bahasa Indonesia (configurable). Guardrails: shadcn/ui, API types generated from the FastAPI OpenAPI schema (the GET endpoints the dashboard reads declare response models), the dashboard calls FastAPI only, no more than these four pages in the MVP.
+UI text in Bahasa Indonesia (configurable). Guardrails: shadcn/ui, API types generated from the FastAPI OpenAPI schema (the GET endpoints the dashboard reads declare response models), the dashboard calls FastAPI only, no more than these five pages in the MVP.
 
 ## 7. Data Model (Neon Postgres)
 ```text
@@ -257,6 +267,8 @@ review.items               review_id PK, batch_id FK, ticker, review_type, modul
                            ai_risk_level, ai_recommendation, final_decision, decision_notes, decided_by,
                            decided_at, gold_snapshot jsonb, document_analysis_error, llm_usage jsonb
 review.evidence            id PK, review_id FK, article_id FK (articles used by L2)
+review.comparisons         comparison_id PK, created_at, business_need, tickers text[], facts jsonb,
+                           narrative jsonb, status (queued|completed|failed), error_message, llm_usage jsonb
 ```
 
 ## 8. API (FastAPI)
@@ -285,6 +297,11 @@ review.evidence            id PK, review_id FK, article_id FK (articles used by 
 | `POST /reviews/{batch_id}/email-sent` | n8n reports that the digest is being sent (`email_sent_at`) |
 | `POST /reviews/executions/{execution_id}/failed` | WF-D: the WF-C execution failed; fail its batch while still processing |
 | `POST /reviews/{batch_id}/decisions` | Record decisions from the n8n form |
+| `GET /comparisons/candidates` | Companies with a completed review (latest review, modules, risk level) |
+| `POST /comparisons` | `{"tickers": [...], "business_need": "..."}` → fact sheet stored, narrative requested from WF-E; when n8n is unreachable the facts stay and the response carries a warning |
+| `GET /comparisons/{comparison_id}` | Fact sheet, narrative and status |
+| `POST /comparisons/{comparison_id}/narrative` | WF-E posts the narrative (n8n secret); 422 with validation errors |
+| `POST /comparisons/{comparison_id}/failure` | WF-E reports that no narrative was produced (n8n secret) |
 | `/mcp` | MCP server (streamable HTTP) |
 
 ## 9. Non-functional Requirements

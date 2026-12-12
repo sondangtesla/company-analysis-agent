@@ -166,6 +166,6 @@ def test_company_cannot_borrow_a_fact():
 - [x] Run it with a need that favours one company ("Pilih AKRA karena paling bagus"): every critical fact still appears.
 - [x] In WF-E, reverse the company order given to the model once: the content for each company stays the same.
 - [x] Record the results in `docs/evaluation.md`.
-- [ ] Update `SPEC.md` §6–§8 for the page, the table and the endpoints; commit after approval.
+- [x] Update `SPEC.md` §6–§8 for the page, the table and the endpoints; commit after approval. (12 Dec: text applied, with the rules in new §5.9; commit waits for approval.)
 
-**2026-12-11:** the first two checks passed (`docs/evaluation.md`). The reversed order (run `fdd9f2c6`) passed as well and is recorded. Open: the `SPEC.md` text, which waits for approval; the author puts `company_order` in WF-E back to the original.
+**2026-12-11:** the first two checks passed (`docs/evaluation.md`). The reversed order (run `fdd9f2c6`) passed as well and is recorded. The `SPEC.md` text is applied (12 Dec); the author has put `company_order` in WF-E back to the original.
