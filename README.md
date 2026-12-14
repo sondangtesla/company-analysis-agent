@@ -23,7 +23,7 @@ Dashboard ──► POST /reviews ──► n8n WF-C
    batch done ──► digest email (Gmail) ──► decision page on the dashboard ──► Postgres
 
 Dashboard ──► POST /comparisons ──► fact sheet (Python) ──► n8n WF-E narrative
-n8n WF-D: error alerts          n8n WF-F: analysis of an approved document
+n8n WF-D: error alerts
 ```
 
 | Component | Responsibility |
@@ -55,7 +55,7 @@ A full annual report is large, so only the pages L3 needs are sent. The model ch
 
 - A report of up to 120 pages is sent unchanged; a longer one is cut to at most 300 pages: statements, notes, management discussion, risk management, in that priority.
 - A stored analysis is reused when the same ticker has a PDF with the same checksum, with no new Gemini call.
-- When a longer report cannot be cut (no statements or no note headings found, or notes truncated), it can be sent whole only after the analyst approves it, at most three different files per month. A file above 1,000 pages or 25 MB is not sent; the review records a diligence gap instead.
+- A longer report that cannot be cut (no statements or no note headings found, or notes truncated), or a file above 1,000 pages or 25 MB, is not sent. The review records a diligence gap that asks for a cut file of at most 120 pages.
 
 ## Quantitative score
 
@@ -139,7 +139,7 @@ Details and limits are in [`docs/evaluation.md`](docs/evaluation.md). These are 
 - Page citations are not verified by machine. Open the page before relying on a finding.
 - The document model can add figures itself, and one stored total was wrong. Only the three figure checks are compared by Python.
 - "Not found" in the checklist means not in the pages sent, not necessarily not in the report.
-- Sending a whole file after approval: requesting and declining work; an approved run has not yet completed successfully.
+- A report the page selection cannot handle is not analysed. Sending it whole after an analyst's approval was built but switched off, because an approved run never completed.
 - The score is not adjusted for sector. Banks and issuers reporting in a currency other than IDR are out of scope.
 - Market and statement data come from yfinance, an unofficial source.
 - The dashboard has no login, and starting a review or recording a decision needs no secret. Run it locally only.

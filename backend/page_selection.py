@@ -206,12 +206,16 @@ def unhandled_reason(pages: Sequence[str], outline: Outline) -> Optional[str]:
 
 
 def route_for(total_pages: int, reason: Optional[str], file_bytes: int, cap: int, max_bytes: int) -> str:
-    """What happens to a report: "cut", or sent as it is: "whole", "needs_approval" or "too_big"."""
+    """What happens to a report: "cut", sent as it is ("whole"), or not sent ("too_big").
+
+    A long report that cannot be cut is not sent either: the review records a diligence gap. The approval route
+    ("needs_approval") is switched off because an approved run never completed; its endpoints stay for the old rows.
+    """
     if reason is None and total_pages > cap:
         return "cut"
     if file_bytes > max_bytes or total_pages > GEMINI_MAX_PAGES:
         return "too_big"
-    return "whole" if total_pages <= cap else "needs_approval"
+    return "whole" if total_pages <= cap else "too_big"
 
 
 def _note_pages(outline: Outline, chosen: list[int]) -> list[int]:

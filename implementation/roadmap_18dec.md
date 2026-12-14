@@ -7,7 +7,7 @@
 ## Status, 14 Dec
 
 - **Working on real data:** page selection (AKRA 453 pages to 100, WIKA 1,115 pages to 193), the analyst checklist (AKRA checked by the author), the approval flow up to **decline** (analyst alert, then the decision email), the flag for shares that stopped trading, and the comparison (facts table and narrative of AKRA, GOTO and WIKA; neutrality check in `docs/evaluation.md`; `SPEC.md` §5.9, §6–§8).
-- **Approve has not succeeded.** No approval request reached `done`; the one approved run (11 Dec) failed because Gemini was unavailable. The 13 Dec checkpoint has passed, so its fallback applies (ship without the approve button); the change is not made yet.
+- **Approve has not succeeded.** No approval request reached `done`; the one approved run (11 Dec) failed because Gemini was unavailable. The 13 Dec checkpoint has passed and its fallback is in place (14 Dec): no approval is requested, and a report that cannot be cut is not sent. WF-F and the approval endpoints stay, unused.
 - **Demo data:**
   - AKRA: can reuse its stored analysis (same PDF, no Gemini call).
   - GOTO: was `terminated` by a decision on 8 Dec; added again through the intake sheet on 14 Dec as `candidate`; review `02c15bb7` (L1, L2, L3) completed 14 Dec (decision saved as part of the consistency test). Page selection missed four passages (`docs/evaluation.md`).

@@ -230,7 +230,7 @@ def test_a_truncated_note_list_is_noticed_and_not_trimmed():
     (300, None, 40_000_000, "cut"),                 # only what is sent counts
     (82, "no_statements", 5_800_000, "whole"),
     (82, None, 5_800_000, "whole"),
-    (340, "no_statements", 7_200_000, "needs_approval"),
+    (340, "no_statements", 7_200_000, "too_big"),       # cannot be cut: not sent, no approval is asked
     (340, "no_statements", 25_000_001, "too_big"),
     (1001, "no_notes", 1_000_000, "too_big"),
 ])
@@ -290,8 +290,8 @@ def test_outline_of_a_short_file_needs_no_selection(post):
     assert out["file_bytes"] == len(body) and out["contents_pdf_base64"] is None
 
 
-def test_outline_of_a_long_unreadable_file_asks_for_approval(post):
-    assert post("/documents/outline", blank_pdf(130)).json()["route"] == "needs_approval"
+def test_outline_of_a_long_unreadable_file_is_not_sent(post):
+    assert post("/documents/outline", blank_pdf(130)).json()["route"] == "too_big"
 
 
 def test_outline_of_a_readable_report_gives_contents_pages_and_notes(post, readable):
