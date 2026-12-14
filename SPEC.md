@@ -318,7 +318,7 @@ review.comparisons         comparison_id PK, created_at, business_need, tickers 
 - LLM cost in `llm_usage` from env prices: `LLM_PRICE_INPUT_PER_1M`, `LLM_PRICE_OUTPUT_PER_1M`, `GEMINI_PRICE_INPUT_PER_1M`, `GEMINI_PRICE_OUTPUT_PER_1M`, `EMBEDDING_PRICE_PER_1M`.
 
 ## 10. Scope
-- **MVP / capstone version (before 2026-12-16):** IDX market, everything in sections 4–9, a seed of 10 partners (TLKM, ASII, ICBP, KLBF, ANTM, UNVR, SMGR, AMRT, JSMR, EXCL) plus 3 case-study candidates added through the sheet during the demo (AKRA, WIKA, GOTO).
+- **MVP / capstone version (before 2026-12-18):** IDX market, everything in sections 4–9, a seed of 10 partners (TLKM, ASII, ICBP, KLBF, ANTM, UNVR, SMGR, AMRT, JSMR, EXCL) plus 3 case-study candidates added through the sheet during the demo (AKRA, WIKA, GOTO).
 - **After the bootcamp:** US-market version (configuration + seed), quarterly review schedule.
 - **Demo:** local only: `docker compose up -d` starts n8n (:5678), the FastAPI `api` service (:8000) and the Next.js `dashboard` service (:3000, production build; rebuild with `docker compose up -d --build dashboard`); email, decision-page and report links use `localhost`, so the digest email is opened on the demo machine.
 
