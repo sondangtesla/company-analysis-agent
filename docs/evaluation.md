@@ -79,3 +79,69 @@ Produced by `python -m usage_report` (run it in the `api` container: `docker com
 - n8n marks every C2 run that reaches a Return node as a success, so the report reads the last node: of 31 such runs only 8 stored an analysis, 17 ended with a failed analysis, 2 reused a result, 3 stopped to ask for approval and 1 ended elsewhere. Failed C2 runs are the 7 n8n errors plus the 17 failed analyses. The cause of each failure is not read (Gemini unavailable or over its limit were the usual ones).
 - The time includes waiting for the model and retries; the early runs of 7 to 8 Dec were made while the model and prompts were still changing, so the failures say little about the final design.
 - L1 is Python and has no workflow; the daily pipeline is not a module.
+
+## L3: selected pages against the full report, AKRA (2026-12-12)
+
+Stored results, no new model call. Full report: review `fc9d56c2` (7 Dec, `gemini-3.6-flash`, 244,421 input tokens). Selected pages: review `ea5c4f9d` (11 Dec, `gemini-3.8-flash`, 57,494 input tokens, about 100 of 453 pages, plus 10,579 tokens for choosing them). Same PDF.
+
+| Part | Result |
+|---|---|
+| Revenue, net income, total assets | Identical, all three match, same pages (303, 304, 300) |
+| Auditor's opinion | Identical: unqualified, page 290 |
+| Going concern | Both "no doubt" |
+| Disclosed risks | Three each, same themes (geopolitics and commodity prices, currency and price, government policy) |
+| Missed with selected pages | Dependence on specific industries and customers (page 238). The page was among those sent, so the model left it out, not the page selection |
+| New insights | Both: events after the period. Full only: related-party sales (in the checklist of the selected run), covenants and negative pledge (also in the selected run), share option programme (page 389, not sent). Selected only: letter of intent for a USD800 m joint venture, ownership covenant |
+| Pages the full run cited that were not sent | 40 (directors' report) and 389 (share capital note) |
+
+No critical finding (opinion, going concern, figure checks) was lost, and the input fell by about three quarters. Limits: one company, one run each, and **two different models**, so a difference cannot be put down to page selection alone. The 7-item checklist did not exist at the time of the full run.
+
+## L3: page citations, WIKA and GOTO (2026-12-12 and 2026-12-14, pre-check)
+
+40 claims of two stored results, each compared with the text of its cited page; detail and the author's column in [`l3_citation_check.md`](l3_citation_check.md). WIKA: review `54d4d872` (11 Dec). GOTO: review `02c15bb7` (14 Dec).
+
+| Company | Claims | Page supports it | Partly | Wrong or not supported |
+|---|---|---|---|---|
+| WIKA | 23 | 12 | 9 | 2 |
+| GOTO | 17 | 11 | 6 | 0 |
+
+- All six figure checks and the auditor opinions are on the cited page.
+- The "partly" cases are mostly one sentence with facts from several pages and one page number.
+- **One arithmetic error:** WIKA debt due within 12 months is stated as Rp3.53 tn; the components listed add to Rp3.76 tn. The model adds figures inside L3, which Python does not check.
+- One wrong inference (WIKA: a sukuk default counted as a reason liabilities fell).
+- This is a pre-check from extracted page text; the check by hand is still open.
+
+## L3: what page selection left out, GOTO (2026-12-14)
+
+80 of 497 pages were sent; 48,025 input tokens for the analysis and 8,966 for choosing the pages. The three figure checks and the opinion were found. Four passages that answer a question of the analyst were not sent:
+
+| Passage | Page | Effect on the result |
+|---|---|---|
+| Revenue and supplier concentration (none at 10%) | 464–465 | Checklist: "not found" |
+| Information after the audit report date (none) | 175 | Checklist: "not found" |
+| Legal proceedings (none material) | 298 | Not mentioned |
+| Note 37, management plans | 495–496 | Not read |
+
+Coverage check of the 80 pages (14 Dec, by script against the page text, not by hand): the auditor's report and the four statements (350-357) are complete; the notes on financing receivables, borrowings, related parties, commitments and contingencies, and financial risk management are included. Also not sent, effect not assessed: note 11 (tax audits in progress, 431) and note 14 (investments in associates, 435-438).
+
+None of the four changes a finding into its opposite, but "not found" means "not in the pages sent", not "not in the report". The analyst has to open the report for these items.
+
+## Consistency of the verdict (2026-12-14)
+
+Three case studies, three runs each, started through `POST /reviews` on the same day. Between runs a decision that keeps the relationship status was saved, because a ticker awaiting a decision cannot join a new batch.
+
+| Company | Modules | Run 1 | Run 2 | Run 3 | Agreement |
+|---|---|---|---|---|---|
+| AKRA | L1, L2, L3 (stored analysis reused) | HIGH, CONTINUE_WITH_CONDITIONS | same | same | 3 of 3 |
+| GOTO | L1, L2, L3 (analysed in run 1, reused in runs 2 and 3) | HIGH, DO_NOT_PROCEED | same | same | 3 of 3 |
+| WIKA | L1, L2 | HIGH, CONTINUE_WITH_CONDITIONS | same | same | 3 of 3 |
+
+- `risk_level` and `recommendation` agree in 9 of 9 runs.
+- The stored gold snapshot of the three runs of a company differs only in its time stamp, so the L1 input was identical. L2 web research ran again each time.
+- Runs 2 and 3 made no Gemini call.
+
+Limits:
+- All three companies are HIGH, so the test shows that the verdict is stable, not that the system separates risk levels, and not that the verdict is right.
+- The runs are not fully independent: the synthesis agent can search the insights of earlier reviews (`search_past_insights`).
+- L3 was reused, so the variation of the document analysis is not measured. WIKA ran without L3 because its report file changed.
+- The text of the reports was not compared, only the two fields.
