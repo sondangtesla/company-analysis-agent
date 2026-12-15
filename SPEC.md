@@ -29,9 +29,9 @@ Principles:
 | Component | Responsibility |
 |---|---|
 | Neon Postgres + pgvector | Single data store; schemas `ops`, `bronze`, `silver`, `gold`, `rag`, `review`; pgvector stores review insights |
-| FastAPI + Python (Docker) | Data pipeline, calculations, quantitative score, change detection, news storage + event study, MCP server, validation of every AI output, insight embeddings, REST API |
+| FastAPI + Python (Docker) | Data pipeline, calculations, quantitative score, change detection, news storage + event study, L3 page selection, MCP server, validation of every AI output, insight embeddings, REST API |
 | n8n (Docker) | Daily schedule, Google Sheets intake, review orchestration: web-research agent (OpenAI + Tavily through the HTTP Request tool), document analysis (Gemini), Gemini Notebook creation, synthesis agent (OpenAI + MCP), digest email, error alerts |
-| Gemini API / Gemini Notebook API | L3 PDF analysis / notebook link for manual follow-up |
+| Gemini API / Gemini Notebook API | L3 page choice and PDF analysis / notebook link for manual follow-up |
 | Next.js | Analyst dashboard |
 | Google Sheets | Only intake channel (one or many tickers) |
 | Google Drive | Official report PDFs, referenced by `report_location` |
@@ -51,11 +51,12 @@ WORKFLOW 2: RISK REVIEW (analyst-triggered)
   n8n: GET /reviews/{batch_id}
        per item:
          L2: AI Agent (OpenAI + Tavily) ──► POST /reviews/items/{review_id}/web-research (event study)
-         L3: Drive PDF ──► Gemini Notebook (create, PDF) ──► Gemini ──► POST /reviews/items/{review_id}/document-analysis ──► notebook findings source
+         L3: Drive PDF ──► page selection (Python; Gemini picks notes and chapters) ──► Gemini Notebook (create, PDF)
+             ──► Gemini ──► POST /reviews/items/{review_id}/document-analysis ──► notebook findings source
          synthesis: AI Agent (OpenAI) ◄──MCP──► Python tools
                     ──► POST /reviews/items/{review_id}/assessment (Pydantic; 422 → retry, max 3)
-       batch done ──► digest (text summary in the email, HTML digest on the form page) ──► Gmail send-and-wait form
-       ──► POST /reviews/{batch_id}/decisions ──► decisions shown on the dashboard
+       batch done ──► digest (HTML email with a button to the dashboard decision page) ──► Gmail send
+       ──► POST /reviews/{batch_id}/decide (decision page) ──► decisions shown on the dashboard
 ```
 
 ## 4. Workflow 1: Data Pipeline
@@ -154,11 +155,14 @@ Gold numbers are always passed as context, even when L1 is not selected.
 - Price–news correlation covers: negative news followed by a drop; a drop with no explaining news; major news with no price reaction.
 
 ### 5.4 Document analysis (L3)
-- n8n resolves `report_location` (file, or newest PDF in a folder), downloads the PDF from Drive, sends it to Gemini with the L3 prompt, and posts the result to `POST /reviews/items/{review_id}/document-analysis`.
+- n8n resolves `report_location` (file, or newest PDF in a folder), downloads the PDF from Drive, has Python choose the pages, sends the resulting PDF to Gemini with the L3 prompt, and posts the result to `POST /reviews/items/{review_id}/document-analysis`.
+- Page selection: `POST /documents/outline` reads the page texts and returns the route. A report of at most 120 pages (`L3_PAGE_CAP`) is sent unchanged. A longer one is cut: a small Gemini model (`gemini-3.5-flash-lite`) reads the contents pages and the list of note headings and chooses the notes and chapters; it can only choose what the document lists. `POST /documents/select-pages` finds the pages, checks them and builds the new PDF: financial statements, notes, management discussion, risk management, in that priority, at most 300 pages (`L3_CUT_PAGE_CAP`). What was not found or did not fit is stored in `page_selection`. Page numbers in the result refer to the original PDF.
+- A longer report that cannot be cut (no statements, no note headings, or notes truncated), or a file above 25 MB (`L3_MAX_FILE_MB`) or 1,000 pages, is not sent; the review records a diligence gap that asks for a cut file of at most 120 pages. Sending such a file whole after an analyst's approval (`review.document_approvals`, the approval endpoints and WF-F) was built and then switched off on 2026-12-14, because an approved run never completed.
+- Analyst checklist: besides the findings, L3 answers seven items (operating cash flow, debt due within 12 months, covenant breaches, contingencies and litigation, related parties, customer or supplier concentration, events after the reporting date), each `found` with a summary and page, or `not_found`. "Not found" means not in the pages sent.
 - Before the analysis n8n creates a Gemini Notebook (official Gemini Notebook API, OAuth) and uploads the PDF; `notebook_url` is sent with `POST document-analysis`, and after it is accepted the validated findings are added as one Markdown source. Any notebook failure leaves the review running without the link.
 - If `report_location` is empty, the review records the missing report as a diligence gap.
 - If the L3 document analysis fails after its retries, the item is not failed: the error is stored in `document_analysis_error`, the synthesis still runs, and the report records "Annual report analysis failed: …" as a diligence gap. The report page always shows the L1 numbers from the stored gold snapshot, even when no verdict was written.
-- Before the analysis n8n reads the Drive `md5Checksum` of the chosen PDF. If the same ticker already has a stored analysis of a PDF with the same checksum, that result (and its notebook link) is copied to the review through `POST /reviews/items/{review_id}/document-analysis/reuse`; no notebook is created and Gemini is not called. A new or replaced PDF is analysed as usual and its checksum stored.
+- Before the analysis n8n reads the Drive `md5Checksum` of the chosen PDF. If the same ticker already has a stored analysis, with the analyst checklist, of a PDF with the same checksum, that result (and its notebook link) is copied to the review through `POST /reviews/items/{review_id}/document-analysis/reuse`; no notebook is created and Gemini is not called. A new or replaced PDF is analysed as usual and its checksum stored.
 - Page citations from Gemini are not machine-verified (known weakness, checked in the evaluation).
 
 ### 5.5 Synthesis and prompt requirements
@@ -269,6 +273,9 @@ review.items               review_id PK, batch_id FK, ticker, review_type, modul
 review.evidence            id PK, review_id FK, article_id FK (articles used by L2)
 review.comparisons         comparison_id PK, created_at, business_need, tickers text[], facts jsonb,
                            narrative jsonb, status (queued|completed|failed), error_message, llm_usage jsonb
+review.document_approvals  (review_id, file_md5) PK, file_name, page_count, size_bytes, reason, status,
+                           requested_at, approved_at, previous_risk_level, previous_recommendation
+                           (unused since approval was switched off)
 ```
 
 ## 8. API (FastAPI)
@@ -292,11 +299,15 @@ review.comparisons         comparison_id PK, created_at, business_need, tickers 
 | `POST /reviews/items/{review_id}/web-research` | L2 output; store articles; event study; 422 on validation errors |
 | `POST /reviews/items/{review_id}/document-analysis` | L3 output + `notebook_url`; 422 on validation errors |
 | `POST /reviews/items/{review_id}/document-analysis/reuse` | Copy the stored L3 result of an earlier review of the same ticker and PDF checksum; `reused` true/false |
+| `POST /documents/outline` | n8n: page count, note list and route of a report PDF (`cut`, `whole`, `too_big`) |
+| `POST /documents/select-pages` | n8n: build the cut PDF from the chosen notes and chapters |
+| `POST /reviews/items/{review_id}/document-approval-request` | n8n: unused, approval is switched off |
+| `POST /reviews/items/{review_id}/document-approval` | Dashboard: unused, approval is switched off |
 | `POST /reviews/items/{review_id}/assessment` | Final verdict; 200 stored, 422 validation errors |
 | `POST /reviews/items/{review_id}/failure` | Mark an item failed after retries; for `step = document_analysis` store the L3 error and keep the item running |
 | `POST /reviews/{batch_id}/email-sent` | n8n reports that the digest is being sent (`email_sent_at`) |
 | `POST /reviews/executions/{execution_id}/failed` | WF-D: the WF-C execution failed; fail its batch while still processing |
-| `POST /reviews/{batch_id}/decisions` | Record decisions from the n8n form |
+| `POST /reviews/{batch_id}/decisions` | Record decisions (n8n secret); not used by WF-C, kept for Swagger |
 | `GET /comparisons/candidates` | Companies with a completed review (latest review, modules, risk level) |
 | `POST /comparisons` | `{"tickers": [...], "business_need": "..."}` → fact sheet stored, narrative requested from WF-E; when n8n is unreachable the facts stay and the response carries a warning |
 | `GET /comparisons/{comparison_id}` | Fact sheet, narrative and status |

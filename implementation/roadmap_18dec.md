@@ -1,6 +1,8 @@
 # Roadmap to the Presentation
 
-**Presentation:** 18 Dec 2026, 19:30. **Code freeze:** 17 Dec, night. 18 Dec is rehearsal only.
+**Presentation:** 18 Dec 2026, 19:30. **Code freeze and laptop deployment:** 15 Dec. **Public deployment:** 16 Dec (deployment settings only, no feature changes). 17–18 Dec are for rehearsal.
+
+The dates were moved forward on 14 Dec to leave time to practise the presentation. The targets in the table below are the earlier ones.
 
 **How to track:** tick a part only when its "Done when" check passes. Detail steps live in the linked plans.
 
@@ -27,7 +29,8 @@
 | [x] | **4. Comparison narrative** | 15 Dec | Narrative stored; neutrality check passed | `plan_comparison.md` Tasks 3, 5 |
 | [ ] | **5. Evaluation** | 16 Dec | `docs/evaluation.md` has the numbers below | below |
 | [ ] | **6. Docs and demo** | 17 Dec | README current; demo script timed at 5–7 min; backup video recorded | below |
-| [ ] | **7. Freeze** | 17 Dec night | All tests pass, final commit, no changes after | below |
+| [ ] | **7. Freeze and laptop deployment** | 15 Dec | All tests pass, the stack starts from a stopped state, final commit | below |
+| [ ] | **8. Public deployment** | 16 Dec | The dashboard opens from a public address and asks for a password | to be decided |
 
 Part 1: the GOTO pages were checked on 14 Dec by script against the page text, not by hand (`docs/evaluation.md`).
 
@@ -49,15 +52,22 @@ Part 1: the GOTO pages were checked on 14 Dec by script against the page text, n
 - [x] Comparison neutrality results (`docs/evaluation.md`, 12 Dec).
 
 ## Part 6: docs and demo
-- [ ] `SPEC.md` updated (L3, comparison, date 18 Dec).
-- [ ] README: architecture, L3 page selection, comparison and its limits, evaluation summary.
+- [x] `SPEC.md` updated (L3, comparison, date 18 Dec).
+- [x] README: architecture, L3 page selection, comparison and its limits, evaluation summary.
 - [ ] Demo script: watchlist, suggestions, one batch, digest and decision, L3 checklist, comparison.
 - [ ] Prepare reviews of AKRA, WIKA, GOTO in advance so the demo does not wait for a model.
 - [ ] Backup video.
 
-## Part 7: freeze
+## Part 7: freeze and laptop deployment
 - [ ] `pytest`, `npm run lint`, `npm run build` pass.
 - [ ] `docker compose up -d --build` from a stopped state works end to end.
+
+## Part 8: public deployment
+- [ ] Choose where it runs (a tunnel from the laptop, or a server).
+- [ ] Protect the dashboard and its API: they have no login, so anyone with the address could start reviews or save decisions.
+- [ ] Email links point to the public address.
+
+This replaces decision D4.11 (`fase4.md`: stay on `localhost`).
 
 ## Only if parts 0–5 finish early
 - "Changes since the last review" on the report page.

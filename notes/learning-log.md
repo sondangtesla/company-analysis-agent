@@ -177,3 +177,24 @@
 - **Biaya OpenAI masih perkiraan** (D3.32), dan harga di `.env` belum dicocokkan dengan harga resmi.
 - **PDF besar (> 20 MB) ditolak Gemini.** Belum ada pemilihan halaman (ada di backlog).
 - **Email dan dashboard hanya bisa dibuka di localhost** (D4.11).
+
+## Fase 5: Hardening & demo, 2026-12-08 s.d. 2026-12-14
+
+### Petunjuk belajar (urutan baca yang disarankan)
+
+1. `backend/page_selection.py`: mulai dari `route_for`, lalu `read_outline`, lalu `select_pages`.
+2. `backend/tests/test_page_selection.py`: tiap aturan punya contoh kasusnya.
+3. `docs/evaluation.md`: apa yang sudah terbukti dan apa batasnya.
+
+### Titik rawan bug
+
+- **Membaca struktur PDF dengan regex rapuh.** Judul catatan yang tidak terbaca membuat daftar terpotong; karena itu ada alasan `notes_truncated`.
+- **"Tidak ditemukan" di checklist bukan berarti tidak ada di laporan.** Artinya tidak ada di halaman yang dikirim.
+- **Pemakaian ulang hasil bergantung pada checksum berkas.** Ganti berkas di Drive berarti Gemini dipanggil lagi.
+
+### Kelemahan (untuk dipelajari, tidak diperbaiki sekarang)
+
+- **Sitasi halaman tidak diverifikasi mesin.**
+- **Jalur approval tidak pernah berhasil sekali pun dari ujung ke ujung,** jadi dimatikan. Fitur yang bergantung pada layanan luar perlu diuji lebih awal.
+- **Konsistensi 9 dari 9 hanya pada tiga perusahaan berisiko tinggi,** jadi tidak membuktikan ketepatan.
+

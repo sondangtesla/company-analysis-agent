@@ -18,9 +18,9 @@
 ## Next action
 
 1. Part 1 is ticked: the GOTO pages were checked by script against the page text on 14 Dec, not by hand (`docs/evaluation.md`).
-2. Author: change the error text of the C2 node *Selection error* in n8n and publish (same text as `n8n/workflows/c2_document_analysis.json`).
-3. Author: check the L3 citations by hand; fill the real Gemini prices in `.env`, then rerun `usage_report`. Consistency test done (14 Dec, 9 of 9); the run 3 batch `208269f3` still waits for a decision.
-4. `SPEC.md` §5.4 (page selection, approval) and the date in §10; full README; demo script.
+2. Author: check the L3 citations by hand; fill the real Gemini prices in `.env`, then rerun `usage_report`. Consistency test done (14 Dec, 9 of 9); all its batches are decided.
+3. `SPEC.md` §5.4 and §3 updated (15 Dec). Demo script: `docs/demo-script.md`, to be rehearsed.
+4. Freeze and laptop deployment 15 Dec; public deployment 16 Dec (where it runs and how it is protected: not decided).
 
 ## Division of work (confirmed 2026-12-04)
 

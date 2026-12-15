@@ -258,3 +258,22 @@ Mismatch worth noting: WIKA's risk aspect scores 100 and its price aspect 68.9, 
 - GOTO is `terminated` after a test decision; set it back in the intake sheet if it is needed for the demo.
 - Check the `*_PRICE_*` values in `.env` against the providers' current price lists.
 - Backlog: L3 page selection (`STATUS.md`).
+
+## Phase 5: Hardening and demo, 2026-12-08 to 2026-12-14
+
+### Done
+
+- L3 page selection: reports of at most 120 pages are sent unchanged, longer ones are cut to at most 300 (`backend/page_selection.py`, `POST /documents/outline` and `/documents/select-pages`).
+- Seven-item analyst checklist in L3.
+- Company comparison: facts table and narrative (`/compare`, WF-E), neutrality check passed.
+- Approval of a whole file for a report that cannot be cut: built (WF-F, migration 010), then switched off on 14 Dec because no approved run completed.
+- Evaluation: selected pages against the full report, citation pre-check, page coverage, verdict consistency, cost and duration (`docs/evaluation.md`).
+- README rewritten; demo script (`docs/demo-script.md`).
+
+### Open items
+
+- Manual check of the L3 page citations (`docs/l3_citation_check.md`).
+- `SPEC.md` §10 for the public deployment.
+- Public deployment: the dashboard and its API have no login.
+- Gemini prices in `.env` are empty (free tier), so stored costs leave Gemini out.
+
