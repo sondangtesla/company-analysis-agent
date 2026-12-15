@@ -52,7 +52,15 @@ Observed in the real reports (step 2 does not depend on step 1):
 - GOTO: statements contents on page 337, front pages 334-357, notes from page 358.
 - WIKA: statements chapter starts at page 894 (image pages 900-908 are included), statements 910-914, notes from page 915.
 
-**No trimming:** a PDF already within the cap is sent unchanged, so a hand-cut file works. When step 2 fails, or no note heading is read, a report of at most 1,000 pages is sent unchanged; a longer one becomes an L3 diligence gap asking the analyst for a cut file.
+**No trimming:** a PDF already within the cap is sent unchanged, so a hand-cut file works.
+
+**When the rules give up** (added 15 Dec), a longer report is not dropped and not sent whole. Two more steps follow, in this order:
+- **Title search** (Python, `method` = `title_search`, before any model is asked): the first page whose top lines carry a statement of financial position title (Indonesian or English) with a cash flow statement title within the next 30 pages and the notes' first page within 60 pages of it. The notes are then read and chosen as usual. A title mentioned in the management discussion has no such pages after it.
+- **Model** (`method` = `model_fallback`): used when step 2 finds no statements, no note heading is read, or the note list is cut short (`reason` in the outline response). Step 1 also asks the model for the chapter of the financial statements (`statements`; 9999 as its last page means "to the end"). Python accepts it only when:
+- its title is on or near the first page, and
+- a statement of financial position and a cash flow statement, in either language, are near its start.
+
+Python then reads the notes inside that chapter (a notes header in either language), keeps the notes whose titles match the keyword list, and cuts as usual; when no notes header is found the chapter goes as it is, up to the cap. `page_selection.method` is `model_fallback` (`rules` otherwise). Without an accepted chapter, `select-pages` answers `too_big` and the report becomes an L3 diligence gap, as before. Why: the rules read one layout at a time (the first miss was a two-column bilingual layout where the English twin splits "arus kas dari ... aktivitas"), and each new layout would need a new rule.
 
 The model calls run in n8n, like every other model call in this project. The response keeps `page_map`, `total_pages`, `sections_found`, `sections_missing` (not in the report), `sections_cut` (in the report but over the page limit), `trimmed`.
 

@@ -45,8 +45,9 @@ Part 1: the GOTO pages were checked on 14 Dec by script against the page text, n
 - [x] Commit the pending changes by file name (11 Dec); `secret.md` is now ignored.
 
 ## Part 5: evaluation
-- [ ] L3 citations of WIKA and GOTO checked by hand (share correct). Pre-check done 12 and 14 Dec (`docs/l3_citation_check.md`): 23 of 40 supported, 15 partly, 2 wrong; the author's column is open.
+- [x] L3 citations of WIKA and GOTO checked (share correct): 22 of 40 supported by the cited page, 15 partly, 3 wrong. The 17 doubtful claims were checked by the author on 15 Dec; the other 22 rest on the pre-check (`docs/l3_citation_check.md`).
 - [x] AKRA: selected pages vs the stored full-report result (12 Dec, `docs/evaluation.md`).
+- [x] Page selection fallback (15 Dec): when the rules cannot find the financial statements, Python searches the page tops for the statement titles, then the model points to them; Python checks the pages (`page_selection.method`). Found with the XLSMART report, whose two-column layout broke the cash flow check.
 - [x] Consistency: 3 case studies, 3 runs each, agreement of `risk_level` and `recommendation` (14 Dec: 9 of 9; limits in `docs/evaluation.md`). WIKA ran without L3.
 - [x] Cost and duration per module (`python -m usage_report`, results in `docs/evaluation.md`). Gemini and embedding cost measured; OpenAI agents not recorded by n8n. **Still open:** the real Gemini price per model in `.env`, then rerun.
 - [x] Comparison neutrality results (`docs/evaluation.md`, 12 Dec).
@@ -75,6 +76,11 @@ This replaces decision D4.11 (`fase4.md`: stay on `localhost`).
 
 ## After the presentation
 Automatic citation checking, backtest of the flags, US-market version.
+
+Citation checking, noted 15 Dec:
+1. Python: find each cited figure in the text shown on the cited page (not the hidden half of a spread) and on the pages next to it, converting thousands or millions. In the evaluation this would have caught the page that is one off, but not the wrong total or the wrong inference.
+2. A second model for claims without figures and for whether the conclusion follows. It can be wrong too, so it flags claims for a person and does not correct them.
+3. Scanned pages need OCR.
 
 ## Open for the author
 The Phase 5 plan (D5.1) also includes about 30 hand-labelled articles for L2. It is **not** in this schedule. Keeping it needs about half a day of the author's time.

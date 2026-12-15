@@ -495,7 +495,7 @@ def test_cited_pages_are_stored_as_pages_of_the_original_report(api):
     review_id = items["WIKA.JK"]["review_id"]
     url = f"/reviews/items/{review_id}/document-analysis"
     cut = {"page_map": list(range(101, 201)), "total_pages": 400, "sections_found": ["statements", "notes"],
-           "sections_missing": ["mda"], "sections_cut": [], "trimmed": True}
+           "sections_missing": ["mda"], "sections_cut": [], "trimmed": True, "method": "model_fallback"}
 
     short = api.post(url, headers=H, json={**document_payload(), "page_selection": {**cut, "page_map": [101, 102]}})
     assert short.status_code == 422 and "disclosed_risks[0]" in short.text
@@ -505,6 +505,7 @@ def test_cited_pages_are_stored_as_pages_of_the_original_report(api):
     analysis = api.get(f"/reviews/items/{review_id}").json()["document_analysis"]
     assert analysis["disclosed_risks"][0]["page_number"] == 145
     assert analysis["page_selection"]["sections_missing"] == ["mda"]
+    assert analysis["page_selection"]["method"] == "model_fallback"
     assert [row["item"] for row in analysis["analyst_checklist"]] == list(CHECKLIST_ITEMS)
     with db.connection() as conn:
         rows = conn.execute("select page_number from rag.insights where review_id = %s", (review_id,)).fetchall()

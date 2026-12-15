@@ -18,8 +18,8 @@
 ## Next action
 
 1. Part 1 is ticked: the GOTO pages were checked by script against the page text on 14 Dec, not by hand (`docs/evaluation.md`).
-2. Author: check the L3 citations by hand; fill the real Gemini prices in `.env`, then rerun `usage_report`. Consistency test done (14 Dec, 9 of 9); all its batches are decided.
-3. `SPEC.md` §5.4 and §3 updated (15 Dec). Demo script: `docs/demo-script.md`, to be rehearsed.
+2. The 17 doubtful L3 citations are checked (15 Dec). Optional: fill the real Gemini prices in `.env`, then rerun `usage_report`. Consistency test done (14 Dec, 9 of 9); all its batches are decided.
+3. Page selection fallback built 15 Dec (title search, then the model points to the financial statements when the rules cannot). `SPEC.md` §5.4, §8 and §3 updated (15 Dec). Demo script: `docs/demo-script.md`, to be rehearsed.
 4. Freeze and laptop deployment 15 Dec; public deployment 16 Dec (where it runs and how it is protected: not decided).
 
 ## Division of work (confirmed 2026-12-04)

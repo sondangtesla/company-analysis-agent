@@ -43,9 +43,22 @@ NOTES_HEADER = "catatan atas laporan keuangan"
 # Statement pages carry the sentence "Catatan atas laporan keuangan ... merupakan bagian yang tidak terpisahkan".
 FOOTNOTE = re.compile(r"terlampir|merupakan bagian|tidak terpisahkan")
 HEADER_LINES = 10             # a page header is looked for in these first lines
-CASH_FLOW = re.compile(r"arus kas dari (?:aktivitas|kegiatan)")   # a body line of the last statement
+# A body line of the last statement. A two-column layout puts the English twin between the words:
+# "ARUS KAS DARI CASH FLOWS FROM / AKTIVITAS OPERASI OPERATING ACTIVITIES".
+CASH_FLOW = re.compile(r"arus kas dari .{0,40}?(?:aktivitas|kegiatan)")
 POSITION_HEADER = "laporan posisi keuangan"
 FRONT_SEARCH_PAGES = 40       # how far before the notes the first statement can be
+# The model has pointed to the financial statements (the rules could not): the chapter is kept only when its
+# first pages hold a statement of financial position and a cash flow statement, in either language.
+POSITION_TITLE = re.compile(r"laporan posisi keuangan|statements? of financial position|balance sheets?")
+CASH_FLOW_TITLE = re.compile(r"laporan arus kas|statements? of cash flows?")
+NOTES_HEADERS = (NOTES_HEADER, "notes to the consolidated financial statements", "notes to the financial statements")
+MODEL_SEARCH_PAGES = 60       # how far into the chapter the two statements are looked for
+TITLE_LINES = 15              # a statement title is looked for in these first lines of a page
+TITLE_CASH_FLOW_PAGES = 30    # the cash flow statement follows the statement of financial position this closely
+TITLE_NOTES_PAGES = 60        # and the notes follow within this many pages of it
+DIVIDERS = ("laporan keuangan", "financial report")               # a chapter divider the rules have always known
+ANY_DIVIDERS = (*DIVIDERS, "financial statements", "consolidated financial statements")
 TRUNCATION_REACH = 10         # a heading this far above the last accepted note still points to a break
 NOTE_HEADING = re.compile(r"^[ \t]*(\d{1,2})\.[ \t]+(\(?[A-Z][A-Z ,()/&'-]{3,})", re.MULTILINE)
 # "Kas dan Setara Kas  4. Cash and Cash Equivalents": the English twin follows on the same line, or after the
@@ -59,6 +72,7 @@ NOTE_FALLBACK = re.compile(r"\b(piutang|tagihan bruto|aset kontrak|receivable|co
 CHAPTER_TITLES = {
     "risk_management": re.compile(r"manajemen risiko|risk management"),
     "mda": re.compile(r"pembahasan manajemen|management.{0,3}discussion"),
+    "statements": re.compile(r"laporan keuangan|financial statements|financial report"),
 }
 
 
@@ -82,6 +96,7 @@ class Outline:
     offset: Optional[int]                 # PDF page = printed page number + offset
     statements: Optional[Statements]
     notes: list[Note]
+    method: str = "rules"                 # "title_search": the statement titles were searched in the page tops
 
 
 @dataclass(frozen=True)
@@ -93,6 +108,8 @@ class Selection:
     trimmed: bool
     too_long: bool                        # not trimmed and over Gemini's page limit
     sections_cut: list[dict]              # in the report but over the page limit: {section, included, pages}
+    method: str = "rules"                 # "model_fallback": the model, not the rules, located the statements
+    failed: bool = False                  # a long report whose statements nobody could locate: it is not sent
 
 
 def _flat(text: str) -> str:
@@ -147,17 +164,46 @@ def _statements(pages: Sequence[str]) -> Optional[Statements]:
     notes = [page for page in range(contents + 1, len(pages) + 1) if _has_header(pages[page - 1], NOTES_HEADER)]
     if not notes:
         return None
-    # The chapter divider, because the auditor's report may sit before the statements' own contents page.
-    start = max(1, contents - FRONT_FALLBACK_PAGES)
-    for page in range(contents - 1, max(0, contents - DIVIDER_SEARCH_PAGES - 1), -1):
-        text = pages[page - 1]
-        if len(text.strip()) < 100 and _flat(text).startswith(("laporan keuangan", "financial report")):
-            start = page
-            break
+    start = _front_start(pages, contents, DIVIDERS)
     # A front without the cash flow statement was cut short (or is only images): better not to trim at all.
     if not any(CASH_FLOW.search(_flat(pages[page - 1])) for page in range(start, notes[0])):
         return None
     return Statements(start=start, notes_start=notes[0], notes_end=notes[-1])
+
+
+def _front_start(pages: Sequence[str], anchor: int, dividers: tuple[str, ...]) -> int:
+    """The chapter divider before the statements, because the auditor's report may sit before them."""
+    for page in range(anchor - 1, max(0, anchor - DIVIDER_SEARCH_PAGES - 1), -1):
+        text = pages[page - 1]
+        if len(text.strip()) < 100 and _flat(text).startswith(dividers):
+            return page
+    return max(1, anchor - FRONT_FALLBACK_PAGES)
+
+
+def _top(text: str) -> str:
+    return _flat(" ".join(_lines(text)[:TITLE_LINES]))
+
+
+def _statements_by_title(pages: Sequence[str]) -> Optional[Statements]:
+    """The statements found by their own titles, in either language, when the rules' layout is not the report's.
+
+    A statement of financial position title at the top of a page, a cash flow statement title within the next
+    pages and the first page of the notes soon after; a title mentioned in the management discussion has no
+    cash flow statement and notes after it.
+    """
+    total = len(pages)
+    for position in range(1, total + 1):
+        if not POSITION_TITLE.search(_top(pages[position - 1])):
+            continue
+        cash = next((p for p in range(position, min(total, position + TITLE_CASH_FLOW_PAGES) + 1)
+                     if CASH_FLOW_TITLE.search(_top(pages[p - 1]))), None)
+        if cash is None:
+            continue
+        notes = [p for p in range(cash + 1, total + 1)
+                 if any(_has_header(pages[p - 1], header) for header in NOTES_HEADERS)]
+        if notes and notes[0] <= position + TITLE_NOTES_PAGES:
+            return Statements(_front_start(pages, position, ANY_DIVIDERS), notes[0], notes[-1])
+    return None
 
 
 def _is_title(text: str) -> bool:
@@ -186,9 +232,12 @@ def _notes(pages: Sequence[str], statements: Statements) -> list[Note]:
 
 
 def read_outline(pages: Sequence[str]) -> Outline:
-    statements = _statements(pages)
+    statements, method = _statements(pages), "rules"
+    if statements is None:                         # before any model is asked: the titles themselves
+        statements = _statements_by_title(pages)
+        method = "title_search" if statements else "rules"
     return Outline(total_pages=len(pages), offset=_page_offset(pages), statements=statements,
-                   notes=_notes(pages, statements) if statements else [])
+                   notes=_notes(pages, statements) if statements else [], method=method)
 
 
 def unhandled_reason(pages: Sequence[str], outline: Outline) -> Optional[str]:
@@ -208,14 +257,16 @@ def unhandled_reason(pages: Sequence[str], outline: Outline) -> Optional[str]:
 def route_for(total_pages: int, reason: Optional[str], file_bytes: int, cap: int, max_bytes: int) -> str:
     """What happens to a report: "cut", sent as it is ("whole"), or not sent ("too_big").
 
-    A long report that cannot be cut is not sent either: the review records a diligence gap. The approval route
-    ("needs_approval") is switched off because an approved run never completed; its endpoints stay for the old rows.
+    A long report is always cut. When the rules could not read it (`reason`), the model points to the financial
+    statements instead (`select_pages`), and the report is not sent only if that fails too: the review then
+    records a diligence gap. The approval route ("needs_approval") is switched off because an approved run never
+    completed; its endpoints stay for the old rows.
     """
-    if reason is None and total_pages > cap:
+    if total_pages > cap:
         return "cut"
     if file_bytes > max_bytes or total_pages > GEMINI_MAX_PAGES:
         return "too_big"
-    return "whole" if total_pages <= cap else "too_big"
+    return "whole"
 
 
 def _note_pages(outline: Outline, chosen: list[int]) -> list[int]:
@@ -245,15 +296,51 @@ def _chapter_pages(pages: Sequence[str], outline: Outline, choices: SelectionCho
     return sorted(selected)
 
 
+def _model_outline(pages: Sequence[str], outline: Outline, choices: SelectionChoices) -> Optional[Outline]:
+    """The statements where the model says they are, when the first pages show it was right; else None.
+
+    The model reads the contents pages, so its numbers are printed ones. The chapter title must be on or near its
+    first page, and a statement of financial position and a cash flow statement must be near its start. The notes
+    are then read from the chapter the way the rules read them, without the checks the rules failed on.
+    """
+    chapter = next((c for c in choices.chapters if c.key == "statements"), None)
+    if chapter is None or outline.offset is None:
+        return None
+    total = outline.total_pages
+    start, end = chapter.printed_start + outline.offset, min(total, chapter.printed_end + outline.offset)
+    if start > total:
+        return None
+    near = range(max(1, start - 2), min(total, start + 2) + 1)
+    if not any(CHAPTER_TITLES["statements"].search(_flat(pages[p - 1])) for p in near):
+        return None
+    front = [_flat(pages[p - 1]) for p in range(start, min(end, start + MODEL_SEARCH_PAGES) + 1)]
+    if not (any(POSITION_TITLE.search(t) for t in front) and any(CASH_FLOW_TITLE.search(t) for t in front)):
+        return None
+    notes_start = next((p for p in range(start, end + 1)
+                        if any(_has_header(pages[p - 1], header) for header in NOTES_HEADERS)), None)
+    if notes_start is None:                       # the notes cannot be told apart: the chapter goes as it is
+        return Outline(total, outline.offset, Statements(start, end + 1, end), [])
+    statements = Statements(start, notes_start, end)
+    return Outline(total, outline.offset, statements, _notes(pages, statements))
+
+
 def select_pages(pages: Sequence[str], outline: Outline, choices: SelectionChoices, cap: int,
                  cut_cap: Optional[int] = None) -> Selection:
     """Reports of at most `cap` pages are not cut; a cut file holds at most `cut_cap` pages (default: `cap`)."""
     total = outline.total_pages
     reason = unhandled_reason(pages, outline)
-    if total <= cap or reason:
+    if total <= cap:
         missing = [] if reason is None else ["statements" if reason == "no_statements" else "notes"]
         return Selection(list(range(1, total + 1)), total, [], missing, trimmed=False,
                          too_long=total > GEMINI_MAX_PAGES, sections_cut=[])
+    method = outline.method
+    if reason:                                    # the rules gave up: the model says where the statements are
+        method, located = "model_fallback", _model_outline(pages, outline, choices)
+        if located is None:
+            return Selection(list(range(1, total + 1)), total, [],
+                             ["statements" if reason == "no_statements" else "notes"], trimmed=False,
+                             too_long=total > GEMINI_MAX_PAGES, sections_cut=[], method=method, failed=True)
+        outline = located
 
     candidates = {
         "statements": list(range(outline.statements.start, outline.statements.notes_start)),
@@ -274,7 +361,8 @@ def select_pages(pages: Sequence[str], outline: Outline, choices: SelectionChoic
                      sections_missing=[k for k in SECTION_ORDER if not candidates[k]],
                      trimmed=True, too_long=False,
                      sections_cut=[{"section": k, "included": included[k], "pages": len(candidates[k])}
-                                   for k in SECTION_ORDER if included[k] < len(candidates[k])])
+                                   for k in SECTION_ORDER if included[k] < len(candidates[k])],
+                     method=method)
 
 
 # --- the PDF itself -------------------------------------------------------------------------------------------------
@@ -370,13 +458,13 @@ def cut_report(pdf: bytes, choices_json: str, cap: int, max_bytes: int, cut_cap:
     pages = load_pages(pdf)
     selection = select_pages(pages, read_outline(pages), choices, cap, cut_cap)
     new_file = None
-    if selection.trimmed or open_pdf(pdf).is_encrypted:
+    if not selection.failed and (selection.trimmed or open_pdf(pdf).is_encrypted):
         new_file = build_pdf(pdf, selection.page_numbers)
-    too_big = len(new_file or pdf) > max_bytes
+    too_big = selection.failed or len(new_file or pdf) > max_bytes     # a failed selection is never sent whole
     return {"pdf_base64": base64.b64encode(new_file).decode() if new_file and not too_big else None,
             "page_map": selection.page_numbers, "total_pages": selection.total_pages,
             "sections_found": selection.sections_found, "sections_missing": selection.sections_missing,
-            "sections_cut": selection.sections_cut,
+            "sections_cut": selection.sections_cut, "method": selection.method,
             "trimmed": selection.trimmed, "too_long": selection.too_long, "too_big": too_big,
             "choices_ignored": ignored}
 

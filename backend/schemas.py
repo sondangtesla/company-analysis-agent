@@ -469,7 +469,7 @@ class DocumentApprovalIn(StrictModel):
 
 class ChapterChoice(StrictModel):
     """A chapter of the annual report chosen by the model from the table of contents (printed page numbers)."""
-    key: Literal["risk_management", "mda"]
+    key: Literal["risk_management", "mda", "statements"]
     printed_start: int = Field(..., ge=1)
     printed_end: int = Field(..., ge=1)
 
@@ -521,6 +521,9 @@ class PageSelectionIn(BaseModel):
     sections_missing: list[str] = Field(default_factory=list)
     sections_cut: list[SectionCutIn] = Field(default_factory=list)
     trimmed: bool
+    method: Literal["rules", "title_search", "model_fallback"] = Field(
+        "rules", description="title_search: the statement titles were searched in the page tops; model_fallback: "
+                             "neither could find the statements, the model pointed to them")
 
     @model_validator(mode="after")
     def _map(self) -> "PageSelectionIn":

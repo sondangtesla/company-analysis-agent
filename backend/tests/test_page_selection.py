@@ -230,12 +230,138 @@ def test_a_truncated_note_list_is_noticed_and_not_trimmed():
     (300, None, 40_000_000, "cut"),                 # only what is sent counts
     (82, "no_statements", 5_800_000, "whole"),
     (82, None, 5_800_000, "whole"),
-    (340, "no_statements", 7_200_000, "too_big"),       # cannot be cut: not sent, no approval is asked
-    (340, "no_statements", 25_000_001, "too_big"),
-    (1001, "no_notes", 1_000_000, "too_big"),
+    (82, None, 25_000_001, "too_big"),
+    (340, "no_statements", 7_200_000, "cut"),           # the rules gave up: the model is asked where the statements are
+    (340, "no_statements", 25_000_001, "cut"),          # only what is sent counts
+    (1001, "no_notes", 1_000_000, "cut"),
 ])
 def test_route(pages, why, size, expected):
     assert route_for(pages, why, size, 120, 25_000_000) == expected
+
+
+# --- the rules give up: the model says where the financial statements are -----------------------------------------
+
+def english_report(cash_flow_title_on_top: bool = False) -> list[str]:
+    """The same report with English-only statement titles: the strict rules find no statements.
+
+    The cash flow title sits at the bottom of its page unless asked otherwise: only a model that points to the
+    chapter finds the statements then; a search of the page tops finds them when the title is on top.
+    """
+    pages = report()
+    pages[199] = "CONSOLIDATED\nFINANCIAL STATEMENTS"             # page 200 = printed 198: chapter divider
+    pages[209] = ""
+    for p in range(211, 216):
+        pages[p - 1] = "CONSOLIDATED STATEMENT OF FINANCIAL POSITION\n" + FILLER
+    if cash_flow_title_on_top:
+        pages[213] = "CONSOLIDATED STATEMENTS OF CASH FLOWS\n" + pages[213]
+    else:
+        pages[213] += "\nline" * 20 + "\nCONSOLIDATED STATEMENTS OF CASH FLOWS"
+    for p in range(216, 291):
+        pages[p - 1] = "NOTES TO THE CONSOLIDATED FINANCIAL STATEMENTS\n" + FILLER
+    for p, heading in ((220, "1. GENERAL"), (230, "2. BANK LOANS"), (240, "3. RELATED PARTIES"),
+                       (250, "4. EVENTS AFTER THE REPORTING PERIOD")):
+        pages[p - 1] += "\n" + heading
+    return pages
+
+
+STATEMENTS = {"key": "statements", "printed_start": 198, "printed_end": 9999}     # 9999: runs to the end
+
+
+def fallback(pages=None, **kw):
+    pages = pages or english_report()
+    return select_pages(pages, read_outline(pages), choose(**{"chapters": [STATEMENTS], **kw}), 120)
+
+
+def test_cash_flow_title_may_be_split_by_its_english_twin():
+    pages = report()            # a two-column layout reads "ARUS KAS DARI CASH FLOWS FROM / AKTIVITAS OPERASI ..."
+    pages[214] = pages[214].replace("ARUS KAS DARI AKTIVITAS OPERASI",
+                                    "ARUS KAS DARI CASH FLOWS FROM\nAKTIVITAS OPERASI OPERATING ACTIVITIES")
+    assert read_outline(pages).statements.start == 200 and reason(pages) is None
+
+
+def test_the_rules_find_nothing_in_an_english_only_report():
+    assert reason(english_report()) == "no_statements"
+
+
+# --- the rules give up: a search of the page tops for the statement titles comes before the model ------------------
+
+def test_the_statement_titles_are_searched_in_the_page_tops_before_the_model_is_needed():
+    pages = english_report(cash_flow_title_on_top=True)
+    o = read_outline(pages)
+    assert (o.statements.start, o.statements.notes_start, o.statements.notes_end) == (200, 216, 290)
+    assert [(n.number, n.page) for n in o.notes] == [(1, 220), (2, 230), (3, 240), (4, 250)]
+    assert o.method == "title_search" and reason(pages) is None
+
+
+def test_a_title_search_report_is_cut_like_any_other_with_the_models_notes():
+    pages = english_report(cash_flow_title_on_top=True)
+    s = select_pages(pages, read_outline(pages), choose(notes=[2]), 120)
+    assert s.method == "title_search" and s.trimmed and not s.failed
+    assert s.page_numbers == list(range(200, 216)) + list(range(230, 241))
+
+
+def test_the_title_search_is_not_used_when_the_rules_read_the_report():
+    assert read_outline(report()).method == "rules"
+
+
+def test_the_title_search_needs_the_cash_flow_statement_and_the_notes_after_the_position_statement():
+    no_cash_flow = english_report()                                  # its cash flow title is not on a page top
+    assert read_outline(no_cash_flow).statements is None
+    no_notes = [page.replace("NOTES TO THE CONSOLIDATED FINANCIAL STATEMENTS\n", "")
+                for page in english_report(cash_flow_title_on_top=True)]
+    assert read_outline(no_notes).statements is None
+
+
+def test_a_title_mentioned_far_from_the_statements_is_not_their_start():
+    pages = english_report(cash_flow_title_on_top=True)
+    pages[99] = "ANALYSIS OF THE STATEMENT OF FINANCIAL POSITION\n" + FILLER     # management discussion, page 100
+    assert read_outline(pages).statements.start == 200
+
+
+def test_the_chapter_the_model_points_to_is_cut_down_with_the_note_titles():
+    s = fallback()
+    assert s.method == "model_fallback" and s.trimmed and not s.failed
+    assert s.page_numbers == list(range(200, 216)) + list(range(230, 251))     # statements, loans, related parties
+    assert s.sections_found == ["statements", "notes"] and s.sections_missing == ["mda", "risk_management"]
+
+
+def test_the_whole_chapter_is_sent_when_its_notes_cannot_be_told_apart():
+    pages = [page.replace("NOTES TO THE CONSOLIDATED FINANCIAL STATEMENTS\n", "") for page in english_report()]
+    s = fallback(pages)
+    assert s.method == "model_fallback" and s.page_numbers == list(range(200, 301)) and not s.failed
+
+
+def test_a_cut_chapter_still_fits_the_page_limit():
+    pages = english_report()
+    s = select_pages(pages, read_outline(pages), choose(chapters=[STATEMENTS]), 120, cut_cap=30)
+    assert len(s.page_numbers) == 30 and s.page_numbers[:16] == list(range(200, 216))
+
+
+def test_no_chapter_from_the_model_means_the_report_is_not_sent():
+    s = fallback(chapters=[])
+    assert s.failed and not s.trimmed and "statements" in s.sections_missing
+
+
+def test_a_chapter_without_its_title_on_the_first_page_is_not_trusted():
+    s = select_pages(english_report(), read_outline(english_report()),
+                     choose(chapters=[{"key": "statements", "printed_start": 100, "printed_end": 9999}]), 120)
+    assert s.failed
+
+
+def test_a_chapter_without_the_statements_in_it_is_not_trusted():
+    pages = english_report()
+    pages[213] = pages[213].replace("CONSOLIDATED STATEMENTS OF CASH FLOWS", "")
+    assert fallback(pages).failed
+
+
+def test_the_chapter_is_not_used_when_the_rules_found_the_statements():
+    with_chapter = run(choose(notes=[2], chapters=[STATEMENTS]))
+    assert with_chapter.method == "rules" and with_chapter.page_numbers == run(choose(notes=[2])).page_numbers
+
+
+def test_a_report_within_the_cap_is_sent_whole_even_when_its_statements_are_not_found():
+    s = select_pages(english_report(), read_outline(english_report()), choose(chapters=[STATEMENTS]), 400)
+    assert not s.trimmed and not s.failed and s.method == "rules"
 
 
 # --- the PDF itself and the two endpoints n8n calls ---------------------------------------------------------------
@@ -290,8 +416,41 @@ def test_outline_of_a_short_file_needs_no_selection(post):
     assert out["file_bytes"] == len(body) and out["contents_pdf_base64"] is None
 
 
-def test_outline_of_a_long_unreadable_file_is_not_sent(post):
-    assert post("/documents/outline", blank_pdf(130)).json()["route"] == "too_big"
+def test_outline_of_a_long_unreadable_file_goes_to_the_model_and_is_not_sent_without_its_answer(post):
+    body = blank_pdf(130)
+    out = post("/documents/outline", body).json()
+    assert (out["route"], out["needs_selection"], out["reason"]) == ("cut", True, "no_statements")
+    assert out["notes"] == [] and len(widths(base64.b64decode(out["contents_pdf_base64"]))) == 15
+    sent = post("/documents/select-pages", body, choices="{}").json()
+    assert sent["too_big"] and sent["pdf_base64"] is None and sent["method"] == "model_fallback"
+
+
+@pytest.fixture()
+def english(monkeypatch):
+    """A 300-page file whose text is the English-only report: the rules find no statements."""
+    monkeypatch.setattr(page_selection, "load_pages", lambda pdf: english_report())
+    return blank_pdf(300)
+
+
+def test_the_statements_the_model_points_to_are_cut_out_of_the_file(post, english):
+    answer = '{"chapters": [{"key": "statements", "printed_start": 198, "printed_end": 9999}]}'
+    out = post("/documents/select-pages", english, choices=answer).json()
+    assert out["method"] == "model_fallback" and out["trimmed"] and not out["too_big"]
+    assert out["page_map"] == list(range(200, 216)) + list(range(230, 251))
+    assert widths(base64.b64decode(out["pdf_base64"])) == [100 + n for n in out["page_map"]]
+
+
+def test_a_report_the_rules_read_says_so(post, readable):
+    assert post("/documents/select-pages", readable, choices='{"notes": [2]}').json()["method"] == "rules"
+
+
+def test_a_report_found_by_its_titles_gives_the_models_its_notes_and_says_so(post, monkeypatch):
+    monkeypatch.setattr(page_selection, "load_pages", lambda pdf: english_report(cash_flow_title_on_top=True))
+    body = blank_pdf(300)
+    out = post("/documents/outline", body).json()
+    assert (out["route"], out["reason"], out["notes"][1]["title"]) == ("cut", None, "BANK LOANS")
+    cut = post("/documents/select-pages", body, choices='{"notes": [2]}').json()
+    assert cut["method"] == "title_search" and cut["page_map"] == list(range(200, 216)) + list(range(230, 241))
 
 
 def test_outline_of_a_readable_report_gives_contents_pages_and_notes(post, readable):

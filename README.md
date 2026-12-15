@@ -122,7 +122,7 @@ Details and limits are in [`docs/evaluation.md`](docs/evaluation.md). These are 
 | Verdict consistency, 3 companies × 3 runs | Risk level and recommendation agree in 9 of 9. All three companies are `HIGH`, so this shows stability, not discrimination or correctness |
 | Comparison neutrality | Same input three times, a need favouring one company, and reversed order: no contradiction, no ranking |
 | Selected pages against the full report (AKRA) | Same three figures, opinion and going concern; input fell by about three quarters. Two different models were used |
-| Page citations, 40 claims (pre-check) | 23 supported, 15 partly, 2 wrong (one addition error, one wrong inference). The manual check is open |
+| Page citations, 40 claims | 22 supported by the cited page, 15 partly, 3 wrong or not on the page (an addition error, a wrong inference, a page one off). Pre-check from page text; the author checked the doubtful ones |
 | Page selection coverage (GOTO) | Statements, opinion and main notes included; several passages that answer checklist questions were not sent |
 | Median duration | Web research 1m11s, document analysis 2m38s, synthesis 40s, comparison 46s |
 
@@ -136,16 +136,21 @@ Details and limits are in [`docs/evaluation.md`](docs/evaluation.md). These are 
 
 ## Limitations
 
-- Page citations are not verified by machine. Open the page before relying on a finding.
+- Page citations are not verified by machine. Open the page before relying on a finding. A figure that is on the cited page does not make the claim right: in the evaluation, a wrong total and a wrong inference both used figures that are in the report.
+- In a report laid out as two-page spreads, a cited page can be one off.
 - The document model can add figures itself, and one stored total was wrong. Only the three figure checks are compared by Python.
 - "Not found" in the checklist means not in the pages sent, not necessarily not in the report.
-- A report the page selection cannot handle is not analysed. Sending it whole after an analyst's approval was built but switched off, because an approved run never completed.
+- The page finder looks for the financial statements in three steps: layout rules (Indonesian headings), then a search of the page tops for the statement titles in Indonesian or English, then the model, which reads the contents pages and points to them. Python accepts a model answer only when the pages show it, and the method is stored with the result. If all three fail, for example with scanned pages or a contents page without a page number for the statements, the report is not analysed. Sending it whole after an analyst's approval was built but switched off, because an approved run never completed.
 - The score is not adjusted for sector. Banks and issuers reporting in a currency other than IDR are out of scope.
 - Market and statement data come from yfinance, an unofficial source.
 - The dashboard has no login, and starting a review or recording a decision needs no secret. Run it locally only.
 - Email, report and decision links point to `localhost`, so they open only on the machine that runs the system.
 - The relevance of web-research articles has not been measured against labelled examples.
 - Token use of the OpenAI agents is not recorded, so the stored cost covers Gemini and embeddings only.
+
+## Next development
+
+- **Citation check.** Python looks for each cited figure in the text shown on the cited page and its neighbours, with the report's unit (thousands or millions), and marks what it cannot find. Claims without figures, and whether a conclusion follows, need a second model; scanned pages need OCR.
 
 ## Run it
 

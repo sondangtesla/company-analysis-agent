@@ -427,6 +427,7 @@ class PageSelectionReport(BaseModel):
     sections_missing: list[str]
     sections_cut: list[SectionCut] = []
     trimmed: bool
+    method: Literal["rules", "title_search", "model_fallback"] = "rules"   # reports stored before it were found by rules
 
 
 class DocumentAnalysisReport(BaseModel):

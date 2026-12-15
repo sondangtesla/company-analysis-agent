@@ -251,6 +251,16 @@ def test_page_selection_takes_the_select_pages_response_as_it_is():
     assert out.page_selection.page_map == [100, 110, 250]
 
 
+def test_page_selection_remembers_whether_the_rules_or_the_model_found_the_statements():
+    rules = DocumentAnalysisOut.model_validate(document(page_selection=selection()))      # as stored before the field
+    model = DocumentAnalysisOut.model_validate(document(page_selection=selection(method="model_fallback")))
+    titles = DocumentAnalysisOut.model_validate(document(page_selection=selection(method="title_search")))
+    assert (rules.page_selection.method, titles.page_selection.method, model.page_selection.method) == \
+           ("rules", "title_search", "model_fallback")
+    with pytest.raises(ValidationError):
+        DocumentAnalysisOut.model_validate(document(page_selection=selection(method="guess")))
+
+
 # ---------------------------------------------------------------------------
 # Relationship assessment rows and decisions
 # ---------------------------------------------------------------------------

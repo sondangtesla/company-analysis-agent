@@ -191,6 +191,7 @@
 - **Membaca struktur PDF dengan regex rapuh.** Judul catatan yang tidak terbaca membuat daftar terpotong; karena itu ada alasan `notes_truncated`.
 - **"Tidak ditemukan" di checklist bukan berarti tidak ada di laporan.** Artinya tidak ada di halaman yang dikirim.
 - **Pemakaian ulang hasil bergantung pada checksum berkas.** Ganti berkas di Drive berarti Gemini dipanggil lagi.
+- **Satu pengecekan kecil bisa menggugurkan seluruh laporan.** Laporan XLSMART ditolak karena judul arus kas terpotong tata letak dua kolom. Pelajaran: jangan gagal tertutup pada tebakan format; beri jalur cadangan berlapis (aturan, lalu pencarian judul oleh Python, lalu model menunjuk bab dan Python memverifikasi) dan catat jalur mana yang dipakai (`page_selection.method`).
 
 ### Kelemahan (untuk dipelajari, tidak diperbaiki sekarang)
 
