@@ -64,7 +64,7 @@ export function WatchlistTable({
                 {shortTicker(row.ticker)}
               </Link>
             </TableCell>
-            <TableCell className="max-w-56 truncate" title={row.company_name}>
+            <TableCell className="max-w-44 truncate" title={row.company_name}>
               {row.company_name}
             </TableCell>
             <TableCell>{t.relationshipStatus[row.relationship_status]}</TableCell>

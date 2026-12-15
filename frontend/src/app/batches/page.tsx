@@ -54,7 +54,7 @@ export default function BatchesPage() {
                 <TableCell>
                   <BatchStatusBadge status={batch.status} />
                 </TableCell>
-                <TableCell>{batch.tickers.map(shortTicker).join(", ")}</TableCell>
+                <TableCell className="whitespace-normal">{batch.tickers.map(shortTicker).join(", ")}</TableCell>
                 <TableCell className="text-right tabular-nums">
                   {batch.completed} / {batch.failed} / {batch.decided} ({batch.ticker_count})
                 </TableCell>
