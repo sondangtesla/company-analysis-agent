@@ -55,7 +55,7 @@ A full annual report is large, so only the pages L3 needs are sent. The model ch
 
 - A report of up to 120 pages is sent unchanged; a longer one is cut to at most 300 pages: statements, notes, management discussion, risk management, in that priority.
 - A stored analysis is reused when the same ticker has a PDF with the same checksum, with no new Gemini call.
-- A longer report that cannot be cut (no statements or no note headings found, or notes truncated), or a file above 1,000 pages or 25 MB, is not sent. The review records a diligence gap that asks for a cut file of at most 120 pages.
+- A longer report whose financial statements cannot be found, or a file above 1,000 pages or 25 MB, is not sent. When the statements are found but the note headings cannot be read, the whole notes range is sent with them. The review records a diligence gap that asks for a cut file of at most 120 pages.
 
 ## Quantitative score
 

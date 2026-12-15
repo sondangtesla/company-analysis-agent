@@ -333,18 +333,22 @@ def select_pages(pages: Sequence[str], outline: Outline, choices: SelectionChoic
         missing = [] if reason is None else ["statements" if reason == "no_statements" else "notes"]
         return Selection(list(range(1, total + 1)), total, [], missing, trimmed=False,
                          too_long=total > GEMINI_MAX_PAGES, sections_cut=[])
-    method = outline.method
-    if reason:                                    # the rules gave up: the model says where the statements are
+    method, whole_notes = outline.method, False
+    if reason == "no_statements":                 # the rules gave up: the model says where the statements are
         method, located = "model_fallback", _model_outline(pages, outline, choices)
         if located is None:
-            return Selection(list(range(1, total + 1)), total, [],
-                             ["statements" if reason == "no_statements" else "notes"], trimmed=False,
+            return Selection(list(range(1, total + 1)), total, [], ["statements"], trimmed=False,
                              too_long=total > GEMINI_MAX_PAGES, sections_cut=[], method=method, failed=True)
-        outline = located
+        outline, whole_notes = located, not located.notes
+    elif reason:                                  # the statements are known, the note headings could not be read
+        whole_notes = True
 
+    # Without a readable note list nobody can choose notes: the whole notes range goes after the statements.
+    notes = (list(range(outline.statements.notes_start, outline.statements.notes_end + 1)) if whole_notes
+             else _note_pages(outline, choices.notes))
     candidates = {
         "statements": list(range(outline.statements.start, outline.statements.notes_start)),
-        "notes": _note_pages(outline, choices.notes),
+        "notes": notes,
         "risk_management": _chapter_pages(pages, outline, choices, "risk_management"),
         "mda": _chapter_pages(pages, outline, choices, "mda"),
     }

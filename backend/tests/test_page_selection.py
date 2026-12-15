@@ -153,11 +153,13 @@ def test_notes_header_may_wrap_and_statement_footnotes_are_not_notes():
     assert [n.number for n in o.notes] == [1, 2, 3, 4]
 
 
-def test_no_trimming_when_no_note_headings_are_read():
+def test_all_notes_go_with_the_statements_when_no_note_heading_is_read():
     pages = [page.replace("\n1. UMUM", "") for page in report()]   # without note 1 the sequence never starts
     pages[229] = pages[229].replace("\n2. PINJAMAN BANK", "")
     s = run(choose(notes=[2]), pages=pages)
-    assert not s.trimmed and len(s.page_numbers) == 300 and "notes" in s.sections_missing
+    assert s.trimmed and not s.failed and s.method == "rules"
+    assert s.page_numbers == list(range(200, 291))                  # the statements and the whole notes range
+    assert s.sections_found == ["statements", "notes"] and s.sections_missing == ["mda", "risk_management"]
 
 
 def test_no_trimming_when_the_cash_flow_statement_is_not_in_front():
@@ -218,12 +220,12 @@ def test_reason_says_what_could_not_be_read():
     assert reason(no_headings) == "no_notes"
 
 
-def test_a_truncated_note_list_is_noticed_and_not_trimmed():
+def test_a_truncated_note_list_is_noticed_and_all_notes_go():
     pages = report()
     pages[269] += "\n7. SEGMEN OPERASI"            # headings 5 and 6 unreadable
     assert reason(pages) == "notes_truncated"
     s = run(choose(notes=[2]), pages=pages)
-    assert not s.trimmed and len(s.page_numbers) == 300
+    assert s.trimmed and s.page_numbers == list(range(200, 291))      # a half-read list is not trusted to choose
 
 
 @pytest.mark.parametrize("pages,why,size,expected", [
@@ -327,6 +329,12 @@ def test_the_chapter_the_model_points_to_is_cut_down_with_the_note_titles():
 
 def test_the_whole_chapter_is_sent_when_its_notes_cannot_be_told_apart():
     pages = [page.replace("NOTES TO THE CONSOLIDATED FINANCIAL STATEMENTS\n", "") for page in english_report()]
+    s = fallback(pages)
+    assert s.method == "model_fallback" and s.page_numbers == list(range(200, 301)) and not s.failed
+
+
+def test_the_whole_chapter_is_sent_when_its_note_headings_cannot_be_read():
+    pages = [page.replace("\n1. GENERAL", "").replace("\n2. BANK LOANS", "") for page in english_report()]
     s = fallback(pages)
     assert s.method == "model_fallback" and s.page_numbers == list(range(200, 301)) and not s.failed
 
@@ -438,6 +446,17 @@ def test_the_statements_the_model_points_to_are_cut_out_of_the_file(post, englis
     assert out["method"] == "model_fallback" and out["trimmed"] and not out["too_big"]
     assert out["page_map"] == list(range(200, 216)) + list(range(230, 251))
     assert widths(base64.b64decode(out["pdf_base64"])) == [100 + n for n in out["page_map"]]
+
+
+def test_a_report_with_unreadable_note_headings_is_cut_to_statements_and_notes(post, monkeypatch):
+    unreadable = [page.replace("\n1. UMUM", "").replace("\n2. PINJAMAN BANK", "") for page in report()]
+    monkeypatch.setattr(page_selection, "load_pages", lambda pdf: unreadable)
+    body = blank_pdf(300)
+    out = post("/documents/outline", body).json()
+    assert (out["route"], out["reason"], out["notes"]) == ("cut", "no_notes", [])
+    cut = post("/documents/select-pages", body, choices="{}").json()
+    assert cut["method"] == "rules" and cut["trimmed"] and not cut["too_big"]
+    assert cut["page_map"] == list(range(200, 291)) and cut["sections_found"] == ["statements", "notes"]
 
 
 def test_a_report_the_rules_read_says_so(post, readable):
