@@ -40,6 +40,6 @@ AKRA and TLKM stay blocked for new batches until the prepared batch is decided.
 
 ## Likely questions
 
-- **How do you know the answers are right?** Python checks the structure and the numbers it computed, and three report figures are compared with yfinance. Page citations were pre-checked on 40 claims: 23 supported, 15 partly, 2 wrong (`evaluation.md`).
+- **How do you know the answers are right?** Python checks the structure and the numbers it computed, and three report figures are compared with yfinance. Page citations were checked on 40 claims: 22 supported by the cited page, 15 partly, 3 wrong or not on the page (`evaluation.md`).
 - **Is it consistent?** Three companies, three runs each: the same risk level and recommendation in 9 of 9. All three are high risk, so this shows stability, not accuracy.
 - **What did page selection miss?** For GOTO, several passages that answer checklist questions, among them customer concentration. "Not found" means not in the pages sent.

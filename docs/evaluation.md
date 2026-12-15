@@ -96,20 +96,21 @@ Stored results, no new model call. Full report: review `fc9d56c2` (7 Dec, `gemin
 
 No critical finding (opinion, going concern, figure checks) was lost, and the input fell by about three quarters. Limits: one company, one run each, and **two different models**, so a difference cannot be put down to page selection alone. The 7-item checklist did not exist at the time of the full run.
 
-## L3: page citations, WIKA and GOTO (2026-12-12 and 2026-12-14, pre-check)
+## L3: page citations, WIKA and GOTO (2026-12-12 to 2026-12-15)
 
 40 claims of two stored results, each compared with the text of its cited page; detail and the author's column in [`l3_citation_check.md`](l3_citation_check.md). WIKA: review `54d4d872` (11 Dec). GOTO: review `02c15bb7` (14 Dec).
 
 | Company | Claims | Page supports it | Partly | Wrong or not supported |
 |---|---|---|---|---|
-| WIKA | 23 | 12 | 9 | 2 |
+| WIKA | 23 | 11 | 9 | 3 |
 | GOTO | 17 | 11 | 6 | 0 |
 
 - All six figure checks and the auditor opinions are on the cited page.
 - The "partly" cases are mostly one sentence with facts from several pages and one page number.
 - **One arithmetic error:** WIKA debt due within 12 months is stated as Rp3.53 tn; the components listed add to Rp3.76 tn. The model adds figures inside L3, which Python does not check.
 - One wrong inference (WIKA: a sukuk default counted as a reason liabilities fell).
-- This is a pre-check from extracted page text; the check by hand is still open.
+- **A cited page can be one off.** Some WIKA pages are halves of a two-page spread whose full text is in both PDF pages; one claim cites the half that shows none of it. The author found this; the pre-check, which read extracted text, had missed it.
+- The table is a pre-check from page text, corrected for the spreads. The author then checked the 17 claims that were not fully supported: 11 facts found in the report (not always on the cited page), 4 partly, 2 wrong (the addition error and the wrong inference). Both wrong ones were first marked as found, because their figures are there: finding the numbers is not enough to check a claim. The 22 supported claims were not checked by hand.
 
 ## L3: what page selection left out, GOTO (2026-12-14)
 
