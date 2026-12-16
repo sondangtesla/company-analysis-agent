@@ -1833,6 +1833,13 @@ export interface components {
             sections_cut?: components["schemas"]["SectionCutIn"][];
             /** Trimmed */
             trimmed: boolean;
+            /**
+             * Method
+             * @description title_search: the statement titles were searched in the page tops; model_fallback: neither could find the statements, the model pointed to them
+             * @default rules
+             * @enum {string}
+             */
+            method: "rules" | "title_search" | "model_fallback";
         };
         /** PageSelectionReport */
         PageSelectionReport: {
@@ -1851,6 +1858,12 @@ export interface components {
             sections_cut: components["schemas"]["SectionCut"][];
             /** Trimmed */
             trimmed: boolean;
+            /**
+             * Method
+             * @default rules
+             * @enum {string}
+             */
+            method: "rules" | "title_search" | "model_fallback";
         };
         /** PipelineRunRequest */
         PipelineRunRequest: {

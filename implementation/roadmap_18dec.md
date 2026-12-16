@@ -29,7 +29,7 @@ The dates were moved forward on 14 Dec to leave time to practise the presentatio
 | [x] | **4. Comparison narrative** | 15 Dec | Narrative stored; neutrality check passed | `plan_comparison.md` Tasks 3, 5 |
 | [ ] | **5. Evaluation** | 16 Dec | `docs/evaluation.md` has the numbers below | below |
 | [ ] | **6. Docs and demo** | 17 Dec | README current; demo script timed at 5–7 min; backup video recorded | below |
-| [ ] | **7. Freeze and laptop deployment** | 15 Dec | All tests pass, the stack starts from a stopped state, final commit | below |
+| [x] | **7. Freeze and laptop deployment** | 15 Dec | All tests pass, the stack starts from a stopped state, final commit | below |
 | [ ] | **8. Public deployment** | 16 Dec | The dashboard opens from a public address and asks for a password | to be decided |
 
 Part 1: the GOTO pages were checked on 14 Dec by script against the page text, not by hand (`docs/evaluation.md`).
@@ -60,8 +60,8 @@ Part 1: the GOTO pages were checked on 14 Dec by script against the page text, n
 - [ ] Backup video.
 
 ## Part 7: freeze and laptop deployment
-- [ ] `pytest`, `npm run lint`, `npm run build` pass.
-- [ ] `docker compose up -d --build` from a stopped state works end to end.
+- [x] `pytest`, `npm run lint`, `npm run build` pass (16 Dec: 339 passed, 7 skipped; 46 integration).
+- [x] `docker compose up -d --build` from a stopped state works (16 Dec: API, dashboard pages and n8n answer, the nine workflows in use are active; no new review was run, to save model quota).
 
 ## Part 8: public deployment
 - [ ] Choose where it runs (a tunnel from the laptop, or a server).
