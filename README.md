@@ -143,8 +143,8 @@ Details and limits are in [`docs/evaluation.md`](docs/evaluation.md). These are 
 - The page finder looks for the financial statements in three steps: layout rules (Indonesian headings), then a search of the page tops for the statement titles in Indonesian or English, then the model, which reads the contents pages and points to them. Python accepts a model answer only when the pages show it, and the method is stored with the result. If all three fail, for example with scanned pages or a contents page without a page number for the statements, the report is not analysed. Sending it whole after an analyst's approval was built but switched off, because an approved run never completed.
 - The score is not adjusted for sector. Banks and issuers reporting in a currency other than IDR are out of scope.
 - Market and statement data come from yfinance, an unofficial source.
-- The dashboard has no login, and starting a review or recording a decision needs no secret. Run it locally only.
-- Email, report and decision links point to `localhost`, so they open only on the machine that runs the system.
+- There are no user accounts. The public deployment puts the dashboard and the API behind one shared password, so the decision record does not show who decided. A local run has no password at all: keep it off untrusted networks.
+- Email, report and decision links use `DASHBOARD_BASE_URL`. In a local run they point to `localhost` and open only on the machine that runs the system.
 - The relevance of web-research articles has not been measured against labelled examples.
 - Token use of the OpenAI agents is not recorded, so the stored cost covers Gemini and embeddings only.
 
@@ -186,6 +186,8 @@ Requirements: Docker Desktop, a Neon Postgres database, accounts for OpenAI, Tav
 
 After a frontend change, rebuild the dashboard with `docker compose up -d --build dashboard`.
 
+To run it on a public server with a password and HTTPS, see [`docs/deployment.md`](docs/deployment.md).
+
 ## Use it
 
 1. Add a company to the intake Google Sheet (ticker, name, status, purpose, optional deal value and report link). WF-A adds it to the watchlist.
@@ -223,6 +225,7 @@ The second command needs `TEST_DATABASE_URL`, a separate Neon branch; it refuses
 | File | Content |
 |---|---|
 | [`SPEC.md`](SPEC.md) | Build specification |
+| [`docs/deployment.md`](docs/deployment.md) | Public deployment on a server |
 | [`docs/evaluation.md`](docs/evaluation.md) | Evaluation results and limits |
 | [`docs/llm-usage-and-cost.md`](docs/llm-usage-and-cost.md) | Token use and cost per review |
 | [`implementation/`](implementation) | Plans, decisions and status |

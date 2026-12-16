@@ -11,3 +11,6 @@ chroma_db/
 .ruff_cache/
 backend/data/
 secret.md
+
+# Password hashes of the public deployment (server only)
+deploy/users.caddy

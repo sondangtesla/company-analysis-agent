@@ -187,7 +187,7 @@ Gold numbers are always passed as context, even when L1 is not selected.
 - The email is a complete HTML document rendered by FastAPI (`digest_html`, D4.18): one slip per ticker (ticker code, risk colour and label, AI recommendation, headline, key changes, conditions, report link), a risk tape of the batch and a button to the dashboard decision page `DASHBOARD_BASE_URL/batches/{batch_id}/decide`. n8n sends it with Gmail *Send* (HTML) and WF-C ends.
 - Decision page (dashboard): one slip per ticker with the decision options as choices, the AI recommendation pre-selected, one optional note for all decisions. It saves through `POST /reviews/{batch_id}/decide` (no shared secret, like `POST /reviews`). Decisions can be taken as long as the batch is `awaiting_decision`; `POST /reviews/{batch_id}/decisions` (n8n secret) stays for Swagger.
 - n8n calls `POST /reviews/{batch_id}/email-sent` right before sending the digest (`email_sent_at`).
-- `POST /reviews/{batch_id}/decisions` stores the decisions. Decisions may be partial; the batch becomes `decided` when every item has one. Watchlist status: `PROCEED*` → `active_partner`; `DO_NOT_PROCEED` and `CONTINUE*` → unchanged; `TERMINATE` → `terminated`. `last_reviewed_at` is set at decision time and `next_quarterly_review_at` = decision + 90 days for active partners. The linked events are `closed`. `decided_by` = `DIGEST_RECIPIENT` (the dashboard has no login). Report links use `DASHBOARD_BASE_URL/reports/{review_id}`. No notification emails; decisions appear on the dashboard.
+- `POST /reviews/{batch_id}/decisions` stores the decisions. Decisions may be partial; the batch becomes `decided` when every item has one. Watchlist status: `PROCEED*` → `active_partner`; `DO_NOT_PROCEED` and `CONTINUE*` → unchanged; `TERMINATE` → `terminated`. `last_reviewed_at` is set at decision time and `next_quarterly_review_at` = decision + 90 days for active partners. The linked events are `closed`. `decided_by` = `DIGEST_RECIPIENT` (the application has no user accounts). Report links use `DASHBOARD_BASE_URL/reports/{review_id}`. No notification emails; decisions appear on the dashboard.
 
 ### 5.8 MCP tools
 Served by FastAPI at `/mcp` (streamable HTTP), consumed by the synthesis agent through the n8n MCP Client Tool:
@@ -323,7 +323,7 @@ review.document_approvals  (review_id, file_md5) PK, file_name, page_count, size
 - Unit tests for ratios, market signals, quantitative score, event study, change detection, MCP tools and output validation; n8n workflows are exported to `n8n/workflows/` and reviewed.
 - Evaluation includes about 30 manually labelled articles for L2 relevance and insight quality.
 - Market and language configuration: `MARKET_SUFFIX=.JK`, `MARKET_BENCHMARK=^JKSE`, `MARKET_CALENDAR=XIDX`, `MARKET_CURRENCY=IDR`, `OUTPUT_LANGUAGE=id`, `SEED_FILE`.
-- CORS: `CORS_ORIGINS=http://localhost:3000` (the dashboard origin).
+- CORS: `CORS_ORIGINS` = the dashboard origin (`http://localhost:3000` locally, the public address on the server).
 - n8n-called write endpoints and `/mcp` require the `X-Webhook-Secret` header (`WEBHOOK_SHARED_SECRET`); FastAPI sends it on the webhook call.
 - Secrets only in `.env` (`DATABASE_URL`, `OPENAI_API_KEY` for the FastAPI embeddings, `DIGEST_RECIPIENT`, `WEBHOOK_SHARED_SECRET`, `N8N_REVIEW_WEBHOOK_URL`, `N8N_API_KEY`, ...); API keys for OpenAI (agents), Gemini and Tavily and the Gemini Notebook OAuth live as n8n credentials.
 - LLM cost in `llm_usage` from env prices: `LLM_PRICE_INPUT_PER_1M`, `LLM_PRICE_OUTPUT_PER_1M`, `GEMINI_PRICE_INPUT_PER_1M`, `GEMINI_PRICE_OUTPUT_PER_1M`, `EMBEDDING_PRICE_PER_1M`.
@@ -331,12 +331,15 @@ review.document_approvals  (review_id, file_md5) PK, file_name, page_count, size
 ## 10. Scope
 - **MVP / capstone version (before 2026-12-18):** IDX market, everything in sections 4–9, a seed of 10 partners (TLKM, ASII, ICBP, KLBF, ANTM, UNVR, SMGR, AMRT, JSMR, EXCL) plus 3 case-study candidates added through the sheet during the demo (AKRA, WIKA, GOTO).
 - **After the bootcamp:** US-market version (configuration + seed), quarterly review schedule.
-- **Demo:** local only: `docker compose up -d` starts n8n (:5678), the FastAPI `api` service (:8000) and the Next.js `dashboard` service (:3000, production build; rebuild with `docker compose up -d --build dashboard`); email, decision-page and report links use `localhost`, so the digest email is opened on the demo machine.
+- **Public deployment (16–18 Dec 2026):** one AWS EC2 server runs the same Docker services plus a Caddy reverse proxy (`compose.server.yaml`, `deploy/Caddyfile`). Only Caddy is reachable from the internet (ports 80 and 443, automatic HTTPS). The dashboard is served at `https://<DOMAIN_NAME>` and the API under `/api`, both behind one shared password (HTTP Basic Auth). The n8n editor is served at `https://<N8N_DOMAIN_NAME>` behind n8n's own login; webhook, form, MCP and public-API paths are refused from outside, as only services on the server call them. Email, decision-page and report links use the public address. Services restart after a reboot. Only one n8n instance runs at a time, so the laptop's n8n stays stopped.
+- **Local run:** `docker compose up -d` starts n8n (:5678), the `api` service (:8000) and the `dashboard` service (:3000, production build; rebuild with `docker compose up -d --build dashboard`); links use `localhost`.
 
 ## 11. Repository Structure
 ```text
 company-analysis-agent/
 ├── docker-compose.yml
+├── compose.server.yaml              # override for the public server
+├── deploy/                          # Caddyfile (reverse proxy of the public server)
 ├── .env.example
 ├── README.md
 ├── SPEC.md                          # this specification

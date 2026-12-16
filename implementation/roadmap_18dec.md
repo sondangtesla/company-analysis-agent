@@ -30,7 +30,7 @@ The dates were moved forward on 14 Dec to leave time to practise the presentatio
 | [ ] | **5. Evaluation** | 16 Dec | `docs/evaluation.md` has the numbers below | below |
 | [ ] | **6. Docs and demo** | 17 Dec | README current; demo script timed at 5–7 min; backup video recorded | below |
 | [x] | **7. Freeze and laptop deployment** | 15 Dec | All tests pass, the stack starts from a stopped state, final commit | below |
-| [ ] | **8. Public deployment** | 16 Dec | The dashboard opens from a public address and asks for a password | to be decided |
+| [x] | **8. Public deployment** | 16 Dec | The dashboard opens from a public address and asks for a password | `docs/deployment.md` |
 
 Part 1: the GOTO pages were checked on 14 Dec by script against the page text, not by hand (`docs/evaluation.md`).
 
@@ -64,9 +64,9 @@ Part 1: the GOTO pages were checked on 14 Dec by script against the page text, n
 - [x] `docker compose up -d --build` from a stopped state works (16 Dec: API, dashboard pages and n8n answer, the nine workflows in use are active; no new review was run, to save model quota).
 
 ## Part 8: public deployment
-- [ ] Choose where it runs (a tunnel from the laptop, or a server).
-- [ ] Protect the dashboard and its API: they have no login, so anyone with the address could start reviews or save decisions.
-- [ ] Email links point to the public address.
+- [x] Choose where it runs (16 Dec: an AWS EC2 server with DuckDNS domains; `docs/deployment.md`).
+- [x] Protect the dashboard and its API (16 Dec: one shared password; n8n behind its own login, webhook and API paths refused from outside). The stack came back after a reboot.
+- [x] Email links point to the public address.
 
 This replaces decision D4.11 (`fase4.md`: stay on `localhost`).
 

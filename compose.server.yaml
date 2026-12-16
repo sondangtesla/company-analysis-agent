@@ -1,0 +1,61 @@
+# Server override for the public deployment (EC2 + Caddy + DuckDNS). Use it with the base file:
+#   docker compose -f docker-compose.yml -f compose.server.yaml up -d --build
+# Only Caddy is reachable from the internet (80 and 443). The API and the dashboard publish no port;
+# the n8n port is bound to the server's 127.0.0.1 (Caddy reaches n8n over the Docker network).
+# The server .env needs DOMAIN_NAME (dashboard) and N8N_DOMAIN_NAME (n8n editor), host names only,
+# no https://. The dashboard password is in deploy/users.caddy, which exists on the server only.
+# Needs Docker Compose 2.24+ (!override, !reset).
+
+services:
+  n8n:
+    # The version the workflows were built with.
+    image: n8nio/n8n:3.4.4
+    ports: !override ["127.0.0.1:5678:5678"]
+    # The editor is published by Caddy on its own host name, behind n8n's login.
+    environment:
+      - N8N_HOST=${N8N_DOMAIN_NAME:?set N8N_DOMAIN_NAME in .env}
+      - N8N_PROTOCOL=https
+      - N8N_PROXY_HOPS=1
+      - N8N_EDITOR_BASE_URL=https://${N8N_DOMAIN_NAME}/
+      - N8N_WEBHOOK_URL=https://${N8N_DOMAIN_NAME}/
+      - WEBHOOK_URL=https://${N8N_DOMAIN_NAME}/
+
+  api:
+    ports: !reset []
+    # Run the code baked into the image: no source mount, no auto-reload.
+    volumes: !reset []
+    command: !override ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      # Public address used in the digest, decision-page and report links.
+      - DASHBOARD_BASE_URL=https://${DOMAIN_NAME:?set DOMAIN_NAME in .env}
+      - CORS_ORIGINS=https://${DOMAIN_NAME}
+
+  dashboard:
+    ports: !reset []
+    build:
+      args:
+        # Same origin as the dashboard, so the browser sends the password with API calls.
+        - NEXT_PUBLIC_API_BASE_URL=https://${DOMAIN_NAME}/api
+
+  caddy:
+    image: caddy:2.11.7-alpine
+    container_name: caddy_capstone
+    restart: unless-stopped
+    environment:
+      - DOMAIN_NAME=${DOMAIN_NAME}
+      - N8N_DOMAIN_NAME=${N8N_DOMAIN_NAME}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./deploy/users.caddy:/etc/caddy/users.caddy:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+      - dashboard
+
+volumes:
+  caddy_data:
+  caddy_config:

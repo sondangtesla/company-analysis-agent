@@ -1,0 +1,30 @@
+# Public entry point, HTTPS only. Two sites: the dashboard (with the API under /api) behind one shared
+# password, and the n8n editor behind n8n's own login.
+
+{$N8N_DOMAIN_NAME} {
+	# Called only from inside the server (API, workflows, MCP tools), so not offered to the internet.
+	@internal path /webhook/* /webhook-test/* /webhook-waiting/* /form/* /form-test/* /form-waiting/* /mcp/* /mcp-test/* /mcp-server/* /api/v1/*
+	handle @internal {
+		respond "Not available from outside" 403
+	}
+	handle {
+		reverse_proxy n8n:5678 {
+			flush_interval -1
+		}
+	}
+}
+
+{$DOMAIN_NAME} {
+	# One "<user> <password hash>" per line. Create it on the server: docs/deployment.md.
+	basic_auth {
+		import /etc/caddy/users.caddy
+	}
+
+	handle_path /api/* {
+		reverse_proxy api:8000
+	}
+
+	handle {
+		reverse_proxy dashboard:3000
+	}
+}
