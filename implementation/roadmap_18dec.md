@@ -6,6 +6,12 @@ The dates were moved forward on 14 Dec to leave time to practise the presentatio
 
 **How to track:** tick a part only when its "Done when" check passes. Detail steps live in the linked plans.
 
+## Status, 17 Dec
+
+- **Done:** the features, the evaluation (the real Gemini price is the open item), the freeze checks (16 Dec) and the public deployment (16 Dec, `docs/deployment.md`). The demo video (JSMR and SMGR reports) is recorded and edited, and email from the deployed system was tested (17 Dec).
+- **Not done:** sending a large report after approval (1b, 2b). It is switched off; a report that cannot be cut is not sent.
+- **Open:** update and time the demo script, rehearse, push to GitHub and merge `l3-upgrade` into `main`.
+
 ## Status, 14 Dec
 
 - **Working on real data:** page selection (AKRA 453 pages to 100, WIKA 1,115 pages to 193), the analyst checklist (AKRA checked by the author), the approval flow up to **decline** (analyst alert, then the decision email), the flag for shares that stopped trading, and the comparison (facts table and narrative of AKRA, GOTO and WIKA; neutrality check in `docs/evaluation.md`; `SPEC.md` §5.9, §6–§8).
@@ -27,7 +33,7 @@ The dates were moved forward on 14 Dec to leave time to practise the presentatio
 | [ ] | **2b. Approval in n8n and dashboard** | 13 Dec | The sustainability report declined once and approved once | `plan_l3_approval.md` Tasks 3–4 |
 | [x] | **3. Comparison facts** | 14 Dec | `/compare` shows the facts table for 3 companies | `plan_comparison.md` Tasks 1, 2, 4 |
 | [x] | **4. Comparison narrative** | 15 Dec | Narrative stored; neutrality check passed | `plan_comparison.md` Tasks 3, 5 |
-| [ ] | **5. Evaluation** | 16 Dec | `docs/evaluation.md` has the numbers below | below |
+| [x] | **5. Evaluation** | 16 Dec | `docs/evaluation.md` has the numbers below | below |
 | [ ] | **6. Docs and demo** | 17 Dec | README current; demo script timed at 5–7 min; backup video recorded | below |
 | [x] | **7. Freeze and laptop deployment** | 15 Dec | All tests pass, the stack starts from a stopped state, final commit | below |
 | [x] | **8. Public deployment** | 16 Dec | The dashboard opens from a public address and asks for a password | `docs/deployment.md` |
@@ -57,7 +63,7 @@ Part 1: the GOTO pages were checked on 14 Dec by script against the page text, n
 - [x] README: architecture, L3 page selection, comparison and its limits, evaluation summary.
 - [ ] Demo script: watchlist, suggestions, one batch, digest and decision, L3 checklist, comparison.
 - [ ] Prepare reviews of AKRA, WIKA, GOTO in advance so the demo does not wait for a model.
-- [ ] Backup video.
+- [x] Backup video (recorded 16 Dec with the JSMR and SMGR reports; edited 17 Dec).
 
 ## Part 7: freeze and laptop deployment
 - [x] `pytest`, `npm run lint`, `npm run build` pass (16 Dec: 339 passed, 7 skipped; 46 integration).
